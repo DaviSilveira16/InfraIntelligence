@@ -72,3 +72,35 @@ test("vincula alternativas de engenharia a fluxo de caixa e análise de risco", 
   expect(entry.result.economics.alternatives).toHaveLength(2);
   expect(entry.result.economics.risk).toHaveLength(2);
 });
+
+test("executa lote DOE vinculado ao problema e preserva as restrições", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Estudos e modelos" }).click();
+  await page
+    .getByLabel("Disciplina ou análise")
+    .selectOption("checkin_optimization");
+  await page.getByLabel("Limite P95 (s)").fill("450");
+  await page.getByLabel("Orçamento por turno").fill("1500");
+  await page.getByRole("button", { name: "Executar estudo" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Formulação matemática e método" }),
+  ).toBeVisible();
+  const sid = await page.getByLabel("Abrir estudo").inputValue();
+  await page.getByRole("button", { name: "Experimentos" }).click();
+  await page.getByLabel("Otimização de origem").selectOption(sid);
+  await expect(page.getByLabel("Mínimo de balcões")).toHaveValue("6");
+  await page.getByLabel("Método").selectOption("doe");
+  await page.getByLabel("Demanda e serviço (± %)").fill("0");
+  await page.getByLabel("Preços e CAPEX (± %)").fill("0");
+  await page.getByRole("button", { name: "Conferir tamanho do lote" }).click();
+  await expect(page.getByText(/3 avaliações planejadas/)).toBeVisible();
+  await page.getByRole("button", { name: "Iniciar lote" }).click();
+  await expect(page.getByText("Concluído · 3/3")).toBeVisible({
+    timeout: 10000,
+  });
+  await expect(
+    page.getByText(new RegExp(`Otimização de origem #${sid} · P95 ≤ 450 s`)),
+  ).toBeVisible();
+});

@@ -100,6 +100,22 @@ def transfer(source, target, pid):
         if not project:
             raise Invalid("Projeto ausente.")
         new = insert("projects", dict(project))
+        for (table, _), identifier in mapping.items():
+            if table == "jobs":
+                config = json.loads(
+                    dst.execute(
+                        "SELECT config FROM jobs WHERE id=?", (identifier,)
+                    ).fetchone()[0]
+                )
+                if optimization := config.get("optimization"):
+                    optimization["id"] = mapping[("studies", optimization["id"])]
+                if parent := config.get("adaptive_parent"):
+                    parent["id"] = mapping[("jobs", parent["id"])]
+                if config.get("optimization") or config.get("adaptive_parent"):
+                    dst.execute(
+                        "UPDATE jobs SET config=? WHERE id=?",
+                        (json.dumps(config), identifier),
+                    )
         event(
             dst,
             new,

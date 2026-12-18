@@ -9,7 +9,7 @@ import time
 import psutil
 
 from . import VERSION
-from .core import event, integer, now
+from .core import digest, event, integer, now
 from .domains.airport import ALGORITHM, MODEL
 from .intake import Invalid
 from .lab import evaluate, number, plan, samples, summarize
@@ -19,33 +19,122 @@ def compatible(config):
     return (
         config["model"] == MODEL
         and config["algorithm"] == ALGORITHM
-        and config.get("experiment") in ("resampling/1", "resampling/2", "resampling/3")
+        and config.get("experiment")
+        in ("resampling/1", "resampling/2", "resampling/3", "resampling/4")
     )
 
 
-def create(store, pid, did, body):
+def configuration(store, db, pid, did, body):
     cfg, count = plan(body)
-    with store.connect() as db:
-        data = store.dataset(db, pid, integer(did, 2**31))
-        meta = json.loads(data["meta"])
+    data = store.dataset(db, pid, integer(did, 2**31))
+    meta = json.loads(data["meta"])
+    cfg.update(
+        app=VERSION,
+        model=MODEL,
+        algorithm=ALGORITHM,
+        experiment="resampling/4",
+        python=platform.python_version(),
+        system=platform.platform(),
+        author=store.project(db, pid)["author"],
+        sha256=meta["sha256"],
+        limit=meta["limit"],
+        rate=meta["rate"],
+    )
+    if body.get("optimization_study") is not None:
+        sid = integer(body["optimization_study"], 2**31)
+        entry = db.execute(
+            "SELECT * FROM studies WHERE project=? AND id=? AND kind='checkin_optimization'",
+            (pid, sid),
+        ).fetchone()
+        if not entry:
+            raise Invalid("Estudo de otimização ausente neste projeto.")
+        snap = json.loads(entry["snapshot"])
+        source, problem = snap["params"]["dataset"], snap["params"]["configuration"]
+        if source["id"] != did or source["sha256"] != meta["sha256"]:
+            raise Invalid(
+                "Selecione a mesma revisão de passageiros do estudo de otimização."
+            )
+        if not problem["minimum"] <= cfg["low"] <= cfg["high"] <= problem["maximum"]:
+            raise Invalid(
+                "A faixa de experimentos deve estar dentro da faixa otimizada."
+            )
         cfg.update(
-            app=VERSION,
-            model=MODEL,
-            algorithm=ALGORITHM,
-            experiment="resampling/3",
-            python=platform.python_version(),
-            system=platform.platform(),
-            author=store.project(db, pid)["author"],
-            sha256=meta["sha256"],
-            limit=meta["limit"],
-            rate=meta["rate"],
+            optimization={
+                "id": sid,
+                "sha256": snap["sha256"],
+                "result_sha256": digest(
+                    json.dumps(
+                        snap["result"]["optimization"],
+                        sort_keys=True,
+                        separators=(",", ":"),
+                    ).encode("utf8")
+                ),
+            },
+            target_s=problem["target_s"],
+            rate=problem["rate_cents"],
+            budget_cents=problem["budget_cents"],
+            normalized_sha256=source["normalized_sha256"],
         )
+    return cfg, count
+
+
+def preview(store, pid, did, body):
+    from .lab import design_report
+
+    with store.connect() as db:
+        configuration(store, db, pid, did, body)
+    return design_report(body)
+
+
+def create(store, pid, did, body, adaptive_parent=None):
+    with store.connect() as db:
+        cfg, count = configuration(store, db, pid, did, body)
+        if adaptive_parent is not None:
+            cfg["adaptive_parent"] = adaptive_parent
         job = db.execute(
             "INSERT INTO jobs(dataset,config,status,total,created) VALUES(?,?,'Na fila',?,?)",
             (did, json.dumps(cfg), count, now()),
         ).lastrowid
         event(db, pid, f"Lote #{job} criado com {count} avaliações")
     return job
+
+
+def refine(store, pid, jid):
+    """Segunda etapa amostral na vizinhança da equipe com menor risco empírico."""
+    previous = read(store, pid, jid)
+    config = previous["config"]
+    if (
+        previous["status"] != "Concluído"
+        or config["method"] == "grade"
+        or not (config["spread"] or config.get("financial"))
+    ):
+        raise Invalid("Conclua um lote com fatores variáveis para refinar a busca.")
+    center = min(
+        previous["summary"],
+        key=lambda team: (team["risk"], team["present"], team["desks"]),
+    )["desks"]
+    body = {
+        **config,
+        "low": max(config["low"], center - 1),
+        "high": min(config["high"], center + 1),
+        "method": "lhs",
+        "replicas": min(
+            256, max(8, config.get("base_replicas", config["replicas"]) * 2)
+        ),
+        "seed": config["seed"] % (2**31) + 1,
+        "optimization_study": config.get("optimization", {}).get("id"),
+    }
+    return create(
+        store,
+        pid,
+        previous["dataset"],
+        body,
+        adaptive_parent={
+            "id": jid,
+            "center": center,
+            "criterion": "Menor risco empírico, custo presente e balcões; vizinhança de um balcão com nova amostra LHS",
+        },
+    )
 
 
 def change(store, pid, jid, action):
@@ -128,7 +217,14 @@ def verify_trial(payload, config, index):
         or type(payload["p95"]) is not int
         or payload["p95"] < 0
         or type(payload["feasible"]) is not bool
-        or payload["feasible"] != (payload["p95"] <= config["limit"] * 60)
+        or payload["feasible"]
+        != (
+            payload["p95"] <= config.get("target_s", config["limit"] * 60)
+            and (
+                config.get("budget_cents") is None
+                or payload["cost"] <= config["budget_cents"]
+            )
+        )
     ):
         raise Invalid("Indicadores inconsistentes na avaliação.")
     integer(payload["passengers"], 15000)
@@ -206,12 +302,23 @@ class Worker:
         cfg = json.loads(job["config"])
         if not compatible(cfg):
             raise Invalid("A versão mudou. Crie outro lote.")
+        rows = json.loads(data["rows_json"])
+        if cfg.get("normalized_sha256") and (
+            digest(data["raw"]) != cfg["sha256"]
+            or digest(
+                json.dumps(rows, ensure_ascii=False, separators=(",", ":")).encode(
+                    "utf8"
+                )
+            )
+            != cfg["normalized_sha256"]
+        ):
+            raise Invalid("A base vinculada diverge da revisão otimizada.")
         parent, child = mp.Pipe()
         process = mp.Process(
             target=compute,
             args=(
                 child,
-                json.loads(data["rows_json"]),
+                rows,
                 json.loads(data["meta"]),
                 cfg,
                 job["done"],

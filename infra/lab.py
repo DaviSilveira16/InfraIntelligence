@@ -1,5 +1,6 @@
 """Experimentos reproduzíveis de demanda, serviço e custos."""
 
+from itertools import product
 from math import ceil, sqrt
 from random import Random
 from statistics import fmean
@@ -24,7 +25,7 @@ def plan(body):
         label(body.get("costReference", ""), 180) if cost_class != "Ilustrativo" else ""
     )
     financial = 0 if method == "grade" else number(body.get("financial", 0), 0, 50)
-    if method not in ("grade", "lhs", "monte", "sensibilidade", "global"):
+    if method not in ("grade", "lhs", "monte", "sensibilidade", "global", "doe"):
         raise Invalid("Método desconhecido.")
     stochastic = method in ("lhs", "monte", "global")
     distribution = body.get("distribution", "uniforme") if stochastic else "uniforme"
@@ -41,6 +42,9 @@ def plan(body):
     if method == "sensibilidade":
         n = 9 if financial else 5
     spread = number(body["spread"], 0, 50)
+    if method == "doe":
+        factors = 2 * bool(spread) + 2 * bool(financial)
+        n = 1 + 2**factors if factors else 1
     if method == "global":
         if base_replicas < 16 or not (spread or financial):
             raise Invalid("Use pelo menos 16 amostras de base e algum fator variável.")
@@ -87,6 +91,11 @@ def samples(config):
     rng = Random(config["seed"])
     span = config["spread"] / 100
     monetary = config.get("financial", 0) / 100
+    if method == "doe":
+        widths = (span, span, monetary, monetary)
+        levels = [(1 - w, 1 + w) if w else (1,) for w in widths]
+        center = tuple(1 for _ in widths)
+        return [center, *product(*levels)] if any(widths) else [center]
     if method == "sensibilidade":
         points = [(1, 1), (1 - span, 1), (1 + span, 1), (1, 1 - span), (1, 1 + span)]
         if not monetary:
@@ -221,7 +230,16 @@ def evaluate(rows, meta, cfg, seq, design):
     for i in range(n):
         pid, t, d = rows[min(len(rows) - 1, int((i + 0.5) * len(rows) / n))]
         adjusted.append((pid, t, max(1, round(d * service))))
-    result = simulate(adjusted, desks, meta["limit"] * 60, meta["rate"])
+    result = simulate(
+        adjusted,
+        desks,
+        cfg.get("target_s", meta["limit"] * 60),
+        cfg.get("rate", meta["rate"]),
+    )
+    cost = round(result["cost"] * price)
+    feasible = result["feasible"] and (
+        cfg.get("budget_cents") is None or cost <= cfg["budget_cents"]
+    )
     annual = price * (cfg["shifts"] * result["cost"] / 100 + desks * cfg["maintenance"])
     factor = sum((1 + cfg["interest"] / 100) ** -k for k in range(1, cfg["years"] + 1))
     initial = desks * cfg["capex"] * investment
@@ -237,8 +255,8 @@ def evaluate(rows, meta, cfg, seq, design):
         "annual": round(annual, 2),
         "passengers": n,
         "p95": result["p95"],
-        "cost": round(result["cost"] * price),
-        "feasible": result["feasible"],
+        "cost": cost,
+        "feasible": feasible,
         "present": round(pv, 2),
         "net": round(cfg["benefit"] * factor - pv, 2),
     }
@@ -265,6 +283,15 @@ def summarize(trials, config=None):
         def percentile(q, values=waits):
             return sorted(values)[ceil(q * len(values)) - 1]
 
+        anomalies = []
+        if len(nominal) >= 8:
+            q1, q3 = percentile(0.25), percentile(0.75)
+            spread = 1.5 * (q3 - q1)
+            anomalies = [
+                t["replica"]
+                for t in nominal
+                if not q1 - spread <= t["p95"] <= q3 + spread
+            ]
         result.append(
             {
                 "desks": desks,
@@ -273,6 +300,7 @@ def summarize(trials, config=None):
                 "median": percentile(0.5),
                 "p95": percentile(0.95),
                 "worst": max(waits),
+                "anomalies": anomalies,
                 "risk": sum(not t["feasible"] for t in nominal) / len(nominal),
                 "present": fmean(t["present"] for t in nominal),
                 "net": fmean(t["net"] for t in nominal),

@@ -17,6 +17,7 @@ type Summary = {
   median: number;
   p95: number;
   worst: number;
+  anomalies?: number[];
   risk: number;
   present: number;
   net: number;
@@ -44,6 +45,13 @@ type Detail = Job & {
     costReference?: string;
     distribution?: string;
     dependence?: number;
+    optimization?: { id: number; sha256: string; result_sha256: string };
+    target_s?: number;
+    rate?: number;
+    budget_cents?: number | null;
+    spread?: number;
+    financial?: number;
+    adaptive_parent?: { id: number; center: number; criterion: string };
   };
   trials: {
     demand: number;
@@ -62,6 +70,17 @@ type Plan = {
   active_factors: number;
   reference_grid: number | null;
   strata: number | null;
+};
+type OptimizationSource = {
+  id: number;
+  title: string;
+  kind: string;
+  dataset_id: number;
+  minimum: number;
+  maximum: number;
+  target_s: number;
+  rate_cents: number;
+  budget_cents: number | null;
 };
 const fields = [
   ["low", "Mínimo de balcões", 5, 1, 64],
@@ -92,6 +111,27 @@ export function Laboratory({ state }: { state: State }) {
   const [busy, wait] = useState(false);
   const [preview, setPreview] = useState<Plan>();
   const [refresh, reload] = useState(0);
+  const [optimizations, setOptimizations] = useState<OptimizationSource[]>([]);
+  const [optimizationId, selectOptimization] = useState(0);
+  const linked = optimizations.find(
+    (s) => s.id === optimizationId && s.dataset_id === state.dataset?.id,
+  );
+  useEffect(() => {
+    let live = true;
+    api<OptimizationSource[]>(`studies?pid=${pid}`)
+      .then((items) => {
+        if (live)
+          setOptimizations(
+            items.filter((s) => s.kind === "checkin_optimization"),
+          );
+      })
+      .catch((e) => {
+        if (live) fail(String(e));
+      });
+    return () => {
+      live = false;
+    };
+  }, [pid]);
   useEffect(() => {
     let live = true,
       timer: number;
@@ -126,6 +166,20 @@ export function Laboratory({ state }: { state: State }) {
       fail(String(e));
     }
   }
+  async function refine(jid: number) {
+    wait(true);
+    fail("");
+    try {
+      const result = await api<{ id: number }>("job-refine", { pid, jid });
+      select(result.id);
+      configure(false);
+      reload((x) => x + 1);
+    } catch (e) {
+      fail(String(e));
+    } finally {
+      wait(false);
+    }
+  }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     fail("");
@@ -141,6 +195,7 @@ export function Laboratory({ state }: { state: State }) {
         costReference: values.costReference,
         distribution: values.distribution,
         dependence: Number(values.dependence ?? 0),
+        optimization_study: linked?.id,
         ...Object.fromEntries(
           fields.map(([key, , fallback]) => [
             key,
@@ -180,10 +235,29 @@ export function Laboratory({ state }: { state: State }) {
             <form onSubmit={submit} onChange={() => setPreview(undefined)}>
               <p>
                 Base #{state.dataset.id} · {state.dataset.count} passageiros ·
-                P95 ≤ {state.dataset.limit} min ·{" "}
-                {fmt(state.dataset.rate / 100, 2)} R$/balcão-hora
+                P95 ≤ {linked ? linked.target_s : state.dataset.limit * 60} s ·{" "}
+                {fmt((linked?.rate_cents ?? state.dataset.rate) / 100, 2)}{" "}
+                R$/balcão-hora
+                {linked?.budget_cents != null &&
+                  ` · Orçamento por turno R$ ${fmt(linked.budget_cents / 100, 2)}`}
               </p>
               <div className="fields">
+                <label>
+                  Otimização de origem (opcional)
+                  <select
+                    value={linked?.id ?? 0}
+                    onChange={(e) => selectOptimization(Number(e.target.value))}
+                  >
+                    <option value={0}>Parâmetros da base de passageiros</option>
+                    {optimizations
+                      .filter((s) => s.dataset_id === state.dataset?.id)
+                      .map((s) => (
+                        <option key={s.id} value={s.id}>
+                          #{s.id} · {s.title}
+                        </option>
+                      ))}
+                  </select>
+                </label>
                 <label>
                   Método
                   <select
@@ -196,6 +270,9 @@ export function Laboratory({ state }: { state: State }) {
                     <option value="sensibilidade">Sensibilidade local</option>
                     <option value="global">
                       Sensibilidade global de Sobol
+                    </option>
+                    <option value="doe">
+                      DOE fatorial de dois níveis e centro
                     </option>
                   </select>
                 </label>
@@ -227,7 +304,7 @@ export function Laboratory({ state }: { state: State }) {
                     ([key]) =>
                       !(
                         ["seed", "replicas"].includes(key) &&
-                        ["grade", "sensibilidade"].includes(method)
+                        ["grade", "sensibilidade", "doe"].includes(method)
                       ) &&
                       !(
                         ["spread", "financial"].includes(key) &&
@@ -235,7 +312,13 @@ export function Laboratory({ state }: { state: State }) {
                       ),
                   )
                   .map(([key, title, value, min, max]) => (
-                    <label key={key}>
+                    <label
+                      key={
+                        key === "low" || key === "high"
+                          ? key + "-" + linked?.id
+                          : key
+                      }
+                    >
                       {method === "global" && key === "replicas"
                         ? "Amostras por matriz de base"
                         : title}
@@ -259,7 +342,13 @@ export function Laboratory({ state }: { state: State }) {
                             : 1
                         }
                         required
-                        defaultValue={value}
+                        defaultValue={
+                          key === "low" && linked
+                            ? linked.minimum
+                            : key === "high" && linked
+                              ? linked.maximum
+                              : value
+                        }
                       />
                     </label>
                   ))}
@@ -304,9 +393,11 @@ export function Laboratory({ state }: { state: State }) {
                   ? "Uma avaliação nominal e duas por fator. Com variação financeira, são nove por equipe."
                   : method === "grade"
                     ? "Uma avaliação por equipe com o fluxo original."
-                    : method === "global"
-                      ? "Duas matrizes independentes e uma matriz combinada por fator ativo. Os índices estimam efeitos principais e totais sobre a espera e o custo."
-                      : "Escolha a forma da distribuição e a dependência entre demanda e duração. Preços anuais e investimento inicial usam amostras independentes."}{" "}
+                    : method === "doe"
+                      ? "Combinações fatoriais dos níveis mínimo e máximo de cada fator ativo e um ponto central."
+                      : method === "global"
+                        ? "Duas matrizes independentes e uma matriz combinada por fator ativo. Os índices estimam efeitos principais e totais sobre a espera e o custo."
+                        : "Escolha a forma da distribuição e a dependência entre demanda e duração. Preços anuais e investimento inicial usam amostras independentes."}{" "}
                 Até 1.024 avaliações. Os preços anuais afetam operação e
                 manutenção. Benefício fixo. A situação dos custos é informada
                 pelo usuário.
@@ -406,6 +497,34 @@ export function Laboratory({ state }: { state: State }) {
             {detail.config.costClass ?? "Ilustrativo"} · {detail.config.source}{" "}
             {detail.config.costReference}
           </p>
+          {detail.config.optimization && (
+            <p>
+              Otimização de origem #{detail.config.optimization.id} · P95 ≤{" "}
+              {detail.config.target_s} s · tarifa R${" "}
+              {fmt((detail.config.rate ?? 0) / 100, 2)} por balcão-hora ·{" "}
+              {detail.config.budget_cents == null
+                ? "Sem teto de custo"
+                : `Teto por turno R$ ${fmt(detail.config.budget_cents / 100, 2)}`}
+            </p>
+          )}
+          {detail.config.adaptive_parent && (
+            <p>
+              Busca adaptativa do lote #{detail.config.adaptive_parent.id} ·
+              centro {detail.config.adaptive_parent.center} balcões ·{" "}
+              {detail.config.adaptive_parent.criterion}.
+            </p>
+          )}
+          {detail.status === "Concluído" &&
+            detail.config.method !== "grade" &&
+            !!(detail.config.spread || detail.config.financial) && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void refine(detail.id)}
+              >
+                Refinar a busca em novo lote LHS
+              </button>
+            )}
           {["lhs", "monte", "global"].includes(detail.config.method) && (
             <p>
               Distribuição {detail.config.distribution ?? "uniforme"} ·
@@ -457,6 +576,7 @@ export function Laboratory({ state }: { state: State }) {
                         "Balcões",
                         "Réplicas",
                         "Pior P95 (s)",
+                        "Réplicas atípicas",
                         "Violações",
                         "Custo presente (R$)",
                         "VPL (R$)",
@@ -478,6 +598,9 @@ export function Laboratory({ state }: { state: State }) {
                         <td>{s.desks}</td>
                         <td>{s.n}</td>
                         <td>{s.worst}</td>
+                        <td>
+                          {s.anomalies?.length ? s.anomalies.join(", ") : "—"}
+                        </td>
                         <td>{fmt(s.risk * 100)}%</td>
                         <td>{fmt(s.present, 2)}</td>
                         <td>{fmt(s.net, 2)}</td>
@@ -504,7 +627,9 @@ export function Laboratory({ state }: { state: State }) {
                 Pearson r relaciona demanda e serviço ao P95, preços e CAPEX ao
                 custo presente. VPL negativo indica a fração de avaliações com
                 perda. VPL considera o benefício anual informado menos os custos
-                descontados.
+                descontados. Réplicas atípicas são sinalizadas pelo intervalo
+                interquartil do P95 (1,5 IQR, mínimo de oito avaliações
+                nominais).
               </p>
               {detail.config.method === "global" && (
                 <GlobalSensitivity key={detail.id} summaries={detail.summary} />

@@ -115,3 +115,12 @@ Em **Comparar reforços da rede**, informe o orçamento adicional e até oito op
 - Na comparação documental, o alinhamento das sequências usa texto com espaços normalizados. As mudanças mostram páginas e linhas de ambas as fontes. O relatório da comparação exibe até 40 blocos dos documentos e lista as diferenças de origem e parâmetros dos estudos. A mudança de posição de um bloco pode aparecer como remoção e inserção.
 - O relatório HTML do estudo é um rascunho autônomo com fonte, modelo, resultados, hipóteses, verificações e revisões. O dossiê JSON conserva os valores brutos e parâmetros completos.
 - A decisão externa exige verificação do cenário, uma evidência documental aceita e os nomes dos responsáveis. A aprovação exige decisão e evidência distintas da revisão anterior. O app registra declarações locais e preserva o vínculo com o dossiê.
+
+## Experimentos vinculados e refinamento adaptativo
+
+Na tela **Experimentos**, o campo Otimização de origem seleciona um estudo de check-in da mesma revisão de passageiros. O lote conserva os hashes do estudo e seu resultado, e usa a meta P95 em segundos, a tarifa e o orçamento por turno da otimização. O intervalo de equipes precisa estar contido no domínio daquele problema; o formulário começa com as extremidades registradas. Sem vinculação, a configuração continua usando a base selecionada. A versão `resampling/4` mantém a leitura e a retomada dos experimentos anteriores.
+
+O DOE fatorial usa os níveis mínimo e máximo de cada fator ativo (demanda, serviço, preço e investimento), mais um ponto central. Com quatro fatores variáveis são 17 ensaios por equipe; sem variação é feita somente a avaliação central. O relatório mantém as observações e identifica réplicas nominais atípicas de P95 fora de Q1 − 1,5 IQR a Q3 + 1,5 IQR, com quartis por ordem empírica e ao menos oito réplicas. Essa indicação permite revisão das amostras e conserva os valores originais.
+
+Um lote concluído com fatores variáveis permite **Refinar a busca em novo lote LHS**. A regra escolhe a equipe de menor frequência observada de violações, com desempate pelo custo presente médio e pela quantidade de balcões. O novo experimento utiliza a vizinhança de um balcão no domínio anterior, nova semente e o dobro das réplicas de base, limitadas entre oito e 256 por equipe. O lote pai e o critério ficam registrados. O refinamento é uma busca local orientada por resultados amostrais, cuja precisão depende dos fatores e das amostras escolhidos.
+

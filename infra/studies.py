@@ -453,7 +453,13 @@ def read(store, pid, sid=None):
                 dict(row)
                 for row in db.execute(
                     """SELECT id,title,kind,created,
-                       coalesce(json_extract(snapshot,'$.discipline'),'Geral') AS discipline
+                       coalesce(json_extract(snapshot,'$.discipline'),'Geral') AS discipline,
+                       json_extract(snapshot,'$.params.dataset.id') AS dataset_id,
+                       json_extract(snapshot,'$.params.configuration.minimum') AS minimum,
+                       json_extract(snapshot,'$.params.configuration.maximum') AS maximum,
+                       json_extract(snapshot,'$.params.configuration.target_s') AS target_s,
+                       json_extract(snapshot,'$.params.configuration.rate_cents') AS rate_cents,
+                       json_extract(snapshot,'$.params.configuration.budget_cents') AS budget_cents
                        FROM studies WHERE project=? ORDER BY id DESC""",
                     (pid,),
                 )

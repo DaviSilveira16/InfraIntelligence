@@ -122,13 +122,11 @@ class Handler(BaseHTTPRequestHandler):
                 documents.record(store, pid, body)
                 return self.reply(store.state(pid, body["did"]))
             if path == "/api/job-plan":
-                from .lab import design_report
-
-                with store.connect() as db:
-                    store.dataset(db, pid, integer(body["did"], 2**31))
-                return self.reply(design_report(body))
+                return self.reply(jobs.preview(store, pid, body["did"], body))
             if path == "/api/job":
                 return self.reply({"id": jobs.create(store, pid, body["did"], body)})
+            elif path == "/api/job-refine":
+                return self.reply({"id": jobs.refine(store, pid, body["jid"])})
             elif path == "/api/action":
                 jobs.change(store, pid, body["jid"], body["action"])
                 return self.reply(jobs.read(store, pid))

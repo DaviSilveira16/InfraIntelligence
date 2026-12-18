@@ -71,6 +71,112 @@ class Laboratory(unittest.TestCase):
         self.assertEqual(current["robust"], 7)
         self.assertEqual(current["trials"][6]["p95"], 407)
 
+    def test_linked_optimization_and_doe(self):
+        sid = studies.add(
+            self.store,
+            1,
+            {
+                "kind": "checkin_optimization",
+                "title": "Restrições",
+                "source": "Sintético",
+                "did": 1,
+                "params": {
+                    "minimum": 6,
+                    "maximum": 8,
+                    "objective": "cost",
+                    "target_s": 450,
+                    "rate_cents": 6000,
+                    "budget_cents": 180000,
+                },
+            },
+        )
+        body = {**CONFIG, "low": 6, "high": 8, "optimization_study": sid}
+        self.assertEqual(jobs.preview(self.store, 1, 1, body)["evaluations"], 3)
+        with self.assertRaises(Invalid):
+            jobs.create(self.store, 1, 1, {**body, "low": 5})
+        jid = jobs.create(self.store, 1, 1, body)
+        worker = jobs.Worker(self.store)
+        worker.start()
+        try:
+            self.wait(lambda j: j["status"] == "Concluído")
+        finally:
+            worker.close()
+        job = jobs.read(self.store, 1, jid)
+        source = studies.read(self.store, 1, sid)["result"]["optimization"][
+            "alternatives"
+        ]
+        self.assertEqual(
+            [(t["cost"], t["p95"], t["feasible"]) for t in job["trials"]],
+            [
+                (a["result"]["cost"], a["result"]["p95"], a["result"]["feasible"])
+                for a in source
+            ],
+        )
+        self.assertEqual(job["config"]["optimization"]["id"], sid)
+        self.assertEqual(job["robust"], 7)
+        cfg, count = plan({**body, "method": "doe", "financial": 10})
+        self.assertEqual(count, 3 * 17)
+        design = samples(cfg)
+        self.assertEqual(len(set(design)), 17)
+        self.assertEqual(design[0], (1, 1, 1, 1))
+        self.assertIn((0.8, 1.2, 0.9, 1.1), design)
+        with self.assertRaises(Invalid):
+            jobs.refine(self.store, 1, jid)
+        uncertain = jobs.create(
+            self.store, 1, 1, {**body, "method": "lhs", "replicas": 4}
+        )
+        worker = jobs.Worker(self.store)
+        worker.start()
+        try:
+            self.wait(lambda j: j["status"] == "Concluído")
+        finally:
+            worker.close()
+        parent = jobs.read(self.store, 1, uncertain)
+        child = jobs.refine(self.store, 1, uncertain)
+        refined = jobs.read(self.store, 1, child)
+        center = min(
+            parent["summary"], key=lambda r: (r["risk"], r["present"], r["desks"])
+        )["desks"]
+        self.assertEqual(refined["config"]["adaptive_parent"]["center"], center)
+        self.assertEqual(refined["config"]["seed"], parent["config"]["seed"] + 1)
+        self.assertEqual(refined["config"]["replicas"], 8)
+        from infra.transfer import transfer
+
+        target = Store(self.store.path.parent / "target.sqlite")
+        target.seed()
+        jobs.create(target, 1, 1, CONFIG)
+        studies.add(
+            target,
+            1,
+            {
+                "kind": "checkin_optimization",
+                "title": "Outro",
+                "source": "Sintético",
+                "did": 1,
+                "params": {
+                    "minimum": 6,
+                    "maximum": 8,
+                    "objective": "cost",
+                    "target_s": 450,
+                    "rate_cents": 6000,
+                },
+            },
+        )
+        pid = transfer(self.store.path, target.path, 1)
+        new_job = jobs.read(target, pid, jobs.read(target, pid)[0]["id"])
+        self.assertNotEqual(new_job["config"]["optimization"]["id"], sid)
+        self.assertNotEqual(new_job["config"]["adaptive_parent"]["id"], uncertain)
+        self.assertEqual(
+            jobs.read(target, pid, new_job["config"]["adaptive_parent"]["id"])[
+                "status"
+            ],
+            "Concluído",
+        )
+        self.assertEqual(
+            studies.read(target, pid, new_job["config"]["optimization"]["id"])["title"],
+            "Restrições",
+        )
+
     def test_cancel(self):
         jid = jobs.create(self.store, 1, 1, CONFIG)
         with self.assertRaises(Invalid):
