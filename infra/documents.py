@@ -10,7 +10,15 @@ from .review import Status, advance
 
 
 def matrix(
-    store, pid, query="", discipline="", mode="all", page=1, limit=50, triage=False
+    store,
+    pid,
+    query="",
+    discipline="",
+    mode="all",
+    page=1,
+    limit=50,
+    triage=False,
+    any_terms=False,
 ):
     terms = re.findall(r"\w+", query[:240])[:15]
     conditions = ["s.project=?", "s.kind='document'"]
@@ -19,7 +27,9 @@ def matrix(
         raise Invalid("Informe uma palavra para a busca.")
     if terms:
         conditions.append("evidence_index MATCH ?")
-        params.append(" AND ".join('"' + term + '"*' for term in terms))
+        params.append(
+            (" OR " if any_terms else " AND ").join('"' + term + '"*' for term in terms)
+        )
     if discipline:
         conditions.append("coalesce(json_extract(s.snapshot,'$.discipline'),'Geral')=?")
         params.append(label(discipline))
@@ -41,6 +51,7 @@ def matrix(
         store.project(db, pid)
         sql = (
             """SELECT s.id AS sid,s.title,json_extract(s.snapshot,'$.filename') AS filename,
+            json_extract(s.snapshot,'$.sha256') AS sha256,
             coalesce(json_extract(s.snapshot,'$.discipline'),'Geral') AS discipline,
             e.item,e.page,e.line,e.excerpt,e.tokens,e.candidate,
             coalesce(f.decision,'Pendente') AS decision,f.reason,f.author

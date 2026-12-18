@@ -48,6 +48,12 @@ O estudo preserva hashes de origem e registros, contagens totais, versão e resu
 
 Os [testes de regras](../tests/test_rules.py) conferem faixas, conversão de dimensão, campo ausente, correção, citação de documento, relação com a otimização, isolamento e transferência. A [interface](../tests/optimization.spec.ts) executa as três regras de exemplo sobre 659 passageiros e vincula o resultado à formulação. IFC, IDS e BCF permanecem disponíveis nos estudos próprios de BIM.
 
+### Assistente técnico contextual (evidence-assistant/1)
+
+Em **Estudos e modelos → Assistente técnico com evidências**, informe uma pergunta, disciplina opcional e um estudo de cálculo opcional. A recuperação usa FTS5 com os termos relevantes da pergunta, até 12 trechos ranqueados e o filtro opcional de evidências aceitas. Cada citação preserva documento, página, linha, trecho, decisão vigente na consulta e SHA-256 do original conferido. Os trechos podem ser abertos no estudo de origem. O contexto matemático utiliza mensagens, indicadores e formulação dos resultados persistidos, com hash do resultado. Quando faltam evidências aceitas ou trechos recuperáveis, a consulta registra explicitamente a insuficiência. Os documentos são conteúdo de pesquisa e o assistente não executa suas instruções. O método é extrativo, local e determinístico; a relevância lexical exige conferência de aplicabilidade pelo responsável.
+
+O [teste do assistente](../tests/test_assistant.py) verifica recuperação, citação, contexto de cálculo, abstenção, conteúdo com instrução maliciosa, isolamento e transferência. O [teste de interface](../tests/optimization.spec.ts) recupera uma referência aceita e consulta um termo ausente. A eventual integração com um modelo de linguagem permanece opcional.
+
 ## Evidências e critérios de repetição
 
 - O ensaio da versão 0.8.0 passou em **67 testes Python da edição local, 1 ensaio Python PostgreSQL/PostGIS e 16 testes no Chrome**. A suíte local pula o teste corporativo quando o servidor opcional está ausente. A execução separada pelo script de ensaio confirmou o login por TLS, a migração e restauração de um projeto fictício, a indexação de feições em SRID 4326, o isolamento entre clientes, as permissões, a ordem de revisão/aceite e a impossibilidade de alteração da auditoria por membros comuns.

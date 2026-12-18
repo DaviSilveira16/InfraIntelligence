@@ -29,6 +29,10 @@ const Spatial = lazy(() => import("./Spatial"));
 const ApronPlan = lazy(() => import("./ApronPlan"));
 const RouteProfile = lazy(() => import("./RouteProfile"));
 const kinds = {
+  assistant: [
+    "Assistente técnico com evidências",
+    "Consulte os documentos do projeto, recupere trechos citados e explique os indicadores de um estudo computacional registrado.",
+  ],
   rules: [
     "Validação automática por regras",
     "Verifique dados e indicadores com regras versionadas, severidades, unidades, evidências e acompanhamento de correções.",
@@ -324,6 +328,15 @@ type Entry = Summary & {
       divergences: number;
       human_review: number;
     };
+    sources?: {
+      sid: number;
+      item: number;
+      filename: string;
+      page: number;
+      line: number;
+      sha256: string;
+    }[];
+    calculation?: { id: number; title: string; result_sha256: string } | null;
   };
   parameter_evidence?: {
     sid: number;
@@ -756,16 +769,28 @@ export function Studies({ state }: { state: State }) {
                 }
               : kind === "rules"
                 ? ruleParams(data)
-                : data.params
-                  ? { ...JSON.parse(String(data.params)), method: data.method }
-                  : kind === "ifc"
+                : kind === "assistant"
+                  ? {
+                      query: data.question,
+                      discipline: data.contextDiscipline,
+                      accepted_only: data.acceptedOnly === "on",
+                      calculation_study: data.calculationStudy
+                        ? Number(data.calculationStudy)
+                        : null,
+                    }
+                  : data.params
                     ? {
-                        meshValues: Number(data.meshValues ?? 120000),
-                        simplifyMm: Number(data.simplifyMm ?? 0),
+                        ...JSON.parse(String(data.params)),
+                        method: data.method,
                       }
-                    : kind === "external" && externalProfile
-                      ? { profile: externalProfile }
-                      : {},
+                    : kind === "ifc"
+                      ? {
+                          meshValues: Number(data.meshValues ?? 120000),
+                          simplifyMm: Number(data.simplifyMm ?? 0),
+                        }
+                      : kind === "external" && externalProfile
+                        ? { profile: externalProfile }
+                        : {},
         file: file ? await fileData(file) : undefined,
         filename: file?.name,
         ids: ids?.size ? await fileData(ids) : "",
@@ -902,6 +927,57 @@ export function Studies({ state }: { state: State }) {
               </label>
             </div>
             <p>{kinds[kind][1]}</p>
+            {kind === "assistant" && (
+              <>
+                <label>
+                  Pergunta técnica
+                  <input
+                    name="question"
+                    required
+                    maxLength={240}
+                    placeholder="Qual o requisito de espera no check-in?"
+                  />
+                </label>
+                <div className="fields">
+                  <label>
+                    Disciplina da consulta
+                    <select name="contextDiscipline">
+                      <option value="">Todas</option>
+                      {disciplines.map((d) => (
+                        <option key={d}>{d}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Contexto de cálculo (opcional)
+                    <select name="calculationStudy">
+                      <option value="">Somente documentos</option>
+                      {items
+                        .filter(
+                          (s) => !["document", "assistant"].includes(s.kind),
+                        )
+                        .map((s) => (
+                          <option key={s.id} value={s.id}>
+                            #{s.id} · {s.title}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                </div>
+                <label>
+                  <input
+                    type="checkbox"
+                    name="acceptedOnly"
+                    style={{ width: "auto", display: "inline" }}
+                  />{" "}
+                  Somente evidências aceitas
+                </label>
+                <p>
+                  As respostas recuperam trechos literais e resultados
+                  registrados, com indicação de evidências insuficientes.
+                </p>
+              </>
+            )}
             {kind === "checkin_optimization" && (
               <CheckinFields
                 dataset={state.dataset}
@@ -1039,6 +1115,7 @@ export function Studies({ state }: { state: State }) {
             {kind !== "checkin_optimization" &&
               kind !== "economics" &&
               kind !== "rules" &&
+              kind !== "assistant" &&
               (!(kind in templates) || kind === "terminal_validation") &&
               !(kind === "external" && externalProfile) && (
                 <label>
@@ -1164,6 +1241,7 @@ export function Studies({ state }: { state: State }) {
                   kind === "checkin_optimization" ||
                   kind === "economics" ||
                   kind === "rules" ||
+                  kind === "assistant" ||
                   (kind in templates && kind !== "terminal_validation") ||
                   (kind === "external" && externalProfile)
                     ? "Hipóteses sintéticas v1"
@@ -1214,6 +1292,33 @@ export function Studies({ state }: { state: State }) {
             {entry.filename} · {date(entry.created)} · {entry.source}
           </small>
           <code>SHA-256 {entry.sha256}</code>
+          {entry.params?.calculation && (
+            <p>
+              Contexto computacional{" "}
+              <button
+                type="button"
+                onClick={() => void read(entry.params!.calculation!.id)}
+              >
+                {entry.params.calculation.title}
+              </button>{" "}
+              · SHA-256 {entry.params.calculation.result_sha256}
+            </p>
+          )}
+          {!!entry.params?.sources?.length && (
+            <details className="entry">
+              <summary>Abrir fontes citadas</summary>
+              {entry.params.sources.map((s) => (
+                <p key={`${s.sid}/${s.item}`}>
+                  <button
+                    type="button"
+                    onClick={() => void read(s.sid, s.item)}
+                  >
+                    {s.filename} · p. {s.page}, l. {s.line}
+                  </button>
+                </p>
+              ))}
+            </details>
+          )}
           {entry.params?.target && (
             <p>
               Origem da validação ·{" "}

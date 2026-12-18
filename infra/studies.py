@@ -14,6 +14,10 @@ from .intake import Invalid, parse, unique_keys
 
 
 def analyze(kind, params, raw, ext, ids_raw):
+    if kind == "assistant":
+        from .assistant import answer
+
+        return answer(params)
     if kind == "rules":
         from .rules import evaluate
 
@@ -217,6 +221,12 @@ def add(store, pid, body):
         }
     filename = label(body.get("filename", "parametros.json"), 160)
     compute_params = None
+    if kind == "assistant":
+        from .assistant import prepare
+
+        if body.get("file") or body.get("ids"):
+            raise Invalid("Importe os documentos no projeto antes da consulta.")
+        params = prepare(store, pid, params)
     if kind == "rules":
         from .rules import prepare
 

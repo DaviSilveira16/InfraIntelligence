@@ -126,3 +126,54 @@ test("valida base por regras e vincula o resultado à formulação", async ({
     ),
   ).toBeVisible();
 });
+
+test("consulta evidências aceitas e se abstém diante de informação ausente", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const doc = await page.request.post("/api/study", {
+    data: {
+      pid: 1,
+      kind: "document",
+      title: "Fonte fictícia do assistente",
+      source: "Sintético",
+      filename: "fonte-assistente.txt",
+      file: Buffer.from(
+        "O indicador requisitoficticiounico deve ser inferior a 10 min.",
+      ).toString("base64"),
+    },
+  });
+  expect(doc.ok()).toBeTruthy();
+  const { id } = await doc.json();
+  const review = await page.request.post("/api/finding", {
+    data: {
+      pid: 1,
+      sid: id,
+      item: 1,
+      author: "Analista",
+      reason: "Exemplo fictício",
+      decision: "Aceitar evidência",
+    },
+  });
+  expect(review.ok()).toBeTruthy();
+  await page.getByRole("button", { name: "Estudos e modelos" }).click();
+  await page.getByLabel("Disciplina ou análise").selectOption("assistant");
+  await page
+    .getByLabel("Pergunta técnica")
+    .fill("Qual o requisitoficticiounico?");
+  await page.getByLabel("Somente evidências aceitas").check();
+  await page.getByRole("button", { name: "Executar estudo" }).click();
+  await expect(
+    page.getByText(/Foram recuperados 1 trechos com evidência aceita/),
+  ).toBeVisible();
+  await page.getByText("Abrir fontes citadas").click();
+  await expect(
+    page.getByRole("button", { name: /fonte-assistente.txt/ }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Novo estudo" }).click();
+  await page.getByLabel("Pergunta técnica").fill("termoausente984512");
+  await page.getByRole("button", { name: "Executar estudo" }).click();
+  await expect(
+    page.getByText(/Não foi possível concluir documentalmente/),
+  ).toBeVisible();
+});
