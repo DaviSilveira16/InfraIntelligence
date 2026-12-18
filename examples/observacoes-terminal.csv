@@ -1,0 +1,7 @@
+id,etapa,amostra,chegada_s,caminhada_s,servico_s,espera_s
+P0001,Inspeção,calibracao,0,75,40,0
+P0002,Inspeção,calibracao,5,75,40,17
+P0003,Inspeção,calibracao,46,75,40,44
+P0004,Inspeção,validacao,93,75,40,18
+P0005,Inspeção,validacao,167,75,40,0
+P0006,Inspeção,validacao,169,75,40,23

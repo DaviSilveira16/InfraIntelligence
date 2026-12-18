@@ -1,0 +1,56 @@
+{
+  "at": "2026-12-17T18:50:00+00:00",
+  "app": "0.7.0",
+  "os": "Windows-10-10.0.26300-SP0",
+  "processor": "Intel64 Family 6 Model 186 Stepping 3, GenuineIntel",
+  "logical_cpu": 12,
+  "ram_bytes": 16849256448,
+  "python": "3.11.9",
+  "data_bytes": 9822,
+  "sha256": "69b67c4395ded37954c090b0ee34794c948dcda1385faf88de1fc2d9eb59e132",
+  "passengers": 659,
+  "desks": [
+    6,
+    7,
+    8
+  ],
+  "dist_bytes": 1116025,
+  "samples": [
+    {
+      "elapsed_s": 0.36605,
+      "cpu_s": 0.15625,
+      "rss_bytes": 64323584,
+      "db_bytes": 118784
+    },
+    {
+      "elapsed_s": 0.29955,
+      "cpu_s": 0.15625,
+      "rss_bytes": 64888832,
+      "db_bytes": 118784
+    },
+    {
+      "elapsed_s": 0.28529,
+      "cpu_s": 0.15625,
+      "rss_bytes": 64040960,
+      "db_bytes": 118784
+    },
+    {
+      "elapsed_s": 0.23786,
+      "cpu_s": 0.140625,
+      "rss_bytes": 64360448,
+      "db_bytes": 118784
+    },
+    {
+      "elapsed_s": 0.26223,
+      "cpu_s": 0.171875,
+      "rss_bytes": 64434176,
+      "db_bytes": 118784
+    }
+  ],
+  "median": {
+    "elapsed_s": 0.28529,
+    "cpu_s": 0.15625,
+    "rss_bytes": 64360448,
+    "db_bytes": 118784
+  }
+}

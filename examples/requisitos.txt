@@ -1,0 +1,4 @@
+Estudo de demonstração com passageiros sintéticos.
+A espera P95 deve permanecer em até 10 min no intervalo completo.
+O relatório deve identificar a versão do modelo e a origem da amostra.
+O tempo máximo individual requer decisão do revisor.

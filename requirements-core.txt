@@ -1,0 +1,6 @@
+# Versões definidas em requirements.txt, usado como arquivo de restrições.
+defusedxml
+openpyxl
+psutil
+pypdf
+cryptography

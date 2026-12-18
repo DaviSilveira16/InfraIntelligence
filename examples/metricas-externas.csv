@@ -1,0 +1,3 @@
+schema,source,version,dataset_sha256,desks,metric,unit,value,window_s,population
+infra-metrics/1,Referência sintética independente,1,69b67c4395ded37954c090b0ee34794c948dcda1385faf88de1fc2d9eb59e132,7,wait_p95_nearest_rank,min,7,14400,arrivals
+infra-metrics/1,Referência sintética independente,1,69b67c4395ded37954c090b0ee34794c948dcda1385faf88de1fc2d9eb59e132,8,wait_p95_nearest_rank,s,152,14400,arrivals

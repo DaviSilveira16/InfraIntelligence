@@ -1,0 +1,10 @@
+{
+  "synthetic": true,
+  "case": "Check-in com inconsistências rotuladas",
+  "reference_cost": 1412.54,
+  "planted_findings": 3,
+  "pairs": [
+    {"participant":"P1","first":"Baseline","baseline":{"seconds":{"preparation":500,"comparison":300,"review":100,"rework":100},"alternatives":2,"true_findings":2,"false_alerts":1,"missed":1,"reproduced":false,"computed_cost":1614.33},"app":{"seconds":{"preparation":300,"comparison":200,"review":100,"rework":40},"alternatives":4,"true_findings":3,"false_alerts":1,"missed":0,"reproduced":true,"computed_cost":1412.54}},
+    {"participant":"P2","first":"InfraIntelligence","baseline":{"seconds":{"preparation":420,"comparison":210,"review":100,"rework":60},"alternatives":3,"true_findings":3,"false_alerts":0,"missed":0,"reproduced":true,"computed_cost":1412.54},"app":{"seconds":{"preparation":490,"comparison":190,"review":100,"rework":70},"alternatives":4,"true_findings":3,"false_alerts":1,"missed":0,"reproduced":true,"computed_cost":1412.54}}
+  ]
+}

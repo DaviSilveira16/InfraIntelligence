@@ -1,0 +1,46 @@
+{
+  "stations": [
+    { "id": "Norte", "platforms": 1 },
+    { "id": "Oeste", "platforms": 1 },
+    { "id": "Sul", "platforms": 1 }
+  ],
+  "sections": [
+    {
+      "id": "NO",
+      "from": "Norte",
+      "to": "Oeste",
+      "tracks": 1,
+      "running_s": 180,
+      "release_s": 20
+    },
+    {
+      "id": "OS",
+      "from": "Oeste",
+      "to": "Sul",
+      "tracks": 1,
+      "running_s": 150,
+      "release_s": 20
+    }
+  ],
+  "trains": [
+    {
+      "id": "T1",
+      "from": "Norte",
+      "departure_s": 100,
+      "arrival_target_s": 550,
+      "path": [{ "section": "NO", "dwell_s": 20 }, { "section": "OS" }]
+    },
+    {
+      "id": "T2",
+      "from": "Oeste",
+      "departure_s": 210,
+      "arrival_target_s": 500,
+      "path": [{ "section": "NO" }]
+    }
+  ],
+  "plans": [
+    { "name": "Nominal", "shifts_s": {} },
+    { "name": "Partida ajustada", "shifts_s": { "T2": 90 } },
+    { "name": "Ajuste tardio", "shifts_s": { "T2": 130 } }
+  ]
+}

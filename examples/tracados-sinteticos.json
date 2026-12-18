@@ -1,0 +1,60 @@
+{
+  "endpointToleranceM": 0,
+  "limits": {
+    "maxGradePct": 4,
+    "minRadiusM": 350,
+    "maxCapex": 400000,
+    "maxMinutes": 2.5,
+    "maxVolumeCapacity": 0.85
+  },
+  "demandVph": 750,
+  "earthworks": { "widthM": 9, "cutCostPerM3": 18, "fillCostPerM3": 27 },
+  "economics": {
+    "years": 12,
+    "discountPct": 8,
+    "annualTrips": 250000,
+    "vehicleCostPerKm": 1.1,
+    "timeValuePerHour": 24,
+    "maintenancePerKmYear": 12000,
+    "demandSensitivityPct": 20
+  },
+  "routes": [
+    {
+      "name": "Eixo direto",
+      "xyz": [
+        [0, 0, 0],
+        [450, 0, 12],
+        [1000, 0, 22]
+      ],
+      "ground": [-1, 14, 22],
+      "kmh": 50,
+      "capacityVph": 1000,
+      "costPerMeter": 195
+    },
+    {
+      "name": "Variante sul",
+      "xyz": [
+        [0, 0, 0],
+        [400, -200, 11],
+        [700, -100, 17],
+        [1000, 0, 22]
+      ],
+      "ground": [-1, 12, 18, 22],
+      "kmh": 70,
+      "capacityVph": 1300,
+      "costPerMeter": 208
+    },
+    {
+      "name": "Variante de maior rampa",
+      "xyz": [
+        [0, 0, 0],
+        [150, 10, 18],
+        [1000, 0, 22]
+      ],
+      "ground": [-1, 16, 22],
+      "kmh": 40,
+      "capacityVph": 800,
+      "costPerMeter": 175
+    }
+  ]
+}

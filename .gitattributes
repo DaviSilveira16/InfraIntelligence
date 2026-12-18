@@ -1,0 +1,2 @@
+* text=auto
+examples/*.csv text eol=lf

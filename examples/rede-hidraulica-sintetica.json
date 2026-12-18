@@ -1,0 +1,46 @@
+{
+  "source": "Fonte",
+  "source_head_m": 40,
+  "max_velocity_mps": 2,
+  "nodes": [
+    { "id": "Fonte", "elevation_m": 20 },
+    { "id": "Junção", "elevation_m": 24, "min_head_m": 8, "demand_lps": 5 },
+    { "id": "Setor A", "elevation_m": 27, "min_head_m": 10, "demand_lps": 8 },
+    { "id": "Setor B", "elevation_m": 28, "min_head_m": 10, "demand_lps": 6 }
+  ],
+  "pipes": [
+    {
+      "id": "T1",
+      "from": "Fonte",
+      "to": "Junção",
+      "length_m": 500,
+      "diameter_mm": 150,
+      "friction_factor": 0.022,
+      "minor_k": 1
+    },
+    {
+      "id": "T2",
+      "from": "Junção",
+      "to": "Setor A",
+      "length_m": 230,
+      "diameter_mm": 125,
+      "friction_factor": 0.022
+    },
+    {
+      "id": "T3",
+      "from": "Junção",
+      "to": "Setor B",
+      "length_m": 310,
+      "diameter_mm": 125,
+      "friction_factor": 0.022
+    }
+  ],
+  "cases": [
+    { "name": "Referência", "demand_factor": 1 },
+    { "name": "Pico sintético", "demand_factor": 1.35 }
+  ],
+  "alternatives": [
+    { "name": "Reforço de 200 mm", "changes": { "T1": 200 }, "cost": 25000 },
+    { "name": "Reforço de 250 mm", "changes": { "T1": 250 }, "cost": 43000 }
+  ]
+}

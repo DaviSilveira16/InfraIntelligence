@@ -1,0 +1,46 @@
+{
+  "nodes": [
+    { "id": "Acesso", "x": 0, "y": 0 },
+    { "id": "Junção", "x": 100, "y": 0 },
+    { "id": "Norte", "x": 155, "y": 70 },
+    { "id": "Sul", "x": 155, "y": -70 }
+  ],
+  "links": [
+    { "from": "Acesso", "to": "Junção", "speed_mps": 10, "max_span_m": 45 },
+    { "from": "Junção", "to": "Norte", "speed_mps": 10, "max_span_m": 40 },
+    { "from": "Junção", "to": "Sul", "speed_mps": 10, "max_span_m": 45 }
+  ],
+  "stands": [
+    { "id": "P1", "node": "Norte", "max_span_m": 35, "cost": 210 },
+    { "id": "P2", "node": "Sul", "max_span_m": 45, "cost": 340 }
+  ],
+  "flights": [
+    {
+      "id": "V1",
+      "entry": "Acesso",
+      "exit": "Acesso",
+      "start_s": 120,
+      "end_s": 360,
+      "span_m": 32,
+      "pushback_s": 10,
+      "tug": "T1"
+    },
+    {
+      "id": "V2",
+      "entry": "Acesso",
+      "exit": "Acesso",
+      "start_s": 145,
+      "end_s": 360,
+      "span_m": 38,
+      "pushback_s": 10,
+      "tug": "T1"
+    }
+  ],
+  "link_clearance_s": 2,
+  "node_clearance_s": 2,
+  "stand_clearance_s": 5,
+  "paths_per_leg": 2,
+  "departure_delays_s": [0, 10, 15],
+  "taxi_cost_per_s": 0.25,
+  "delay_cost_per_s": 1.5
+}

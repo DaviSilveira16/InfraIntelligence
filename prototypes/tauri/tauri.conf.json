@@ -1,0 +1,7 @@
+{
+  "productName": "InfraIntelligence Probe",
+  "version": "0.2.0",
+  "identifier": "local.infraintelligence.probe",
+  "app": {"windows":[{"title":"InfraIntelligence","url":"http://127.0.0.1:8765/","width":1366,"height":850}]},
+  "bundle": {"active":false}
+}

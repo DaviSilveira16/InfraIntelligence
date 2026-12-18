@@ -1,0 +1,488 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8">
+    <title>InfraIntelligence • Terminal Norte</title>
+    <style>body{font:15px/1.55 Segoe UI,sans-serif;color:#182d42;max-width:1000px;margin:5% auto;padding:16px}
+    h2,b{color:#00786d}table{border-collapse:collapse;width:100%;text-align:right}
+    td,th{padding:9px;border-bottom:1px solid #ccdadd}td:first-child,th:first-child{text-align:left}
+    pre,p{overflow-wrap:anywhere;white-space:pre-wrap}pre{font-size:11px}@media print{pre{page-break-before:always}}</style>
+    <body><b>InfraIntelligence • Aeroportos / Check-in</b><h1>Terminal Norte</h1>
+    <p>Projeto #1 • Aeroporto Horizonte • Preparação por Analista local</p>
+    <p>Modelo demonstrativo • Dados sintéticos • Sem revisão ou aprovação técnica</p>
+    <h2>Estudo de 659 passageiros</h2><p>Intermediário tem o menor custo entre os cenários calculados que atendem ao limite.</p>
+    <table><thead><tr><th>Cenário</th><th>Balcões</th><th>Média (min)</th><th>P95 (s)</th>
+    <th>Máx. (s)</th><th>Uso (%)</th><th>R$</th><th>Limite</th></tr></thead><tbody><tr><td>#1 Referência</td><td>6</td>
+        <td>6,15</td><td>883</td><td>949</td>
+        <td>90,57</td><td>1.210,75</td>
+        <td>+283 s</td></tr><tr><td>#2 Intermediário</td><td>7</td>
+        <td>2,26</td><td>407</td><td>495</td>
+        <td>77,63</td><td>1.412,54</td>
+        <td>Atende</td></tr><tr><td>#3 Expandido</td><td>8</td>
+        <td>0,66</td><td>152</td><td>210</td>
+        <td>67,93</td><td>1.614,33</td>
+        <td>Atende</td></tr></tbody></table>
+    <h2>Hipóteses e cálculo</h2><p>Limite de 10 min para o P95. Tarifa hipotética de
+    R$ 50,00 por balcão-hora. A espera é o intervalo entre chegada e início de serviço.
+    O P95 é o valor na posição ⌈0,95 n⌉ da lista ordenada. Custo = tarifa × balcões × horas até o fim da operação.</p>
+    <ul><li>Uma fila vazia às 06h, ordem de chegada e desempate pela ordem do arquivo.</li><li>Balcões idênticos em serviço contínuo até pelo menos 10h e até esvaziar a fila.</li><li>Demanda fixa, sem abandono, prioridade ou pausas. Atendimento individual conhecido.</li><li>Tarifa ilustrativa por balcão-hora, inclusive após 10h. Sem custos fixos.</li><li>Limite hipotético aplicado ao P95 global da espera antes do atendimento.</li></ul>
+    <h2>Origem e qualidade</h2><p>Base #1 • terminal.csv • 2026-12-17T16:16:57+00:00<br>
+    Gerador sintético local • semente 427 • Exemplo de uso livre<br>SHA-256 69b67c4395ded37954c090b0ee34794c948dcda1385faf88de1fc2d9eb59e132</p>
+    <p>Chegadas simultâneas seguem a ordem do arquivo.</p>
+    <h2>Registro das execuções</h2><p>Séries por chegada em 16 intervalos de 15 min desde 06h local. null indica ausência de chegadas.
+    A fronteira compara custo e P95 entre opções viáveis. Os identificadores referem-se a esta base.</p>
+    <pre>{
+  &quot;project&quot;: {
+    &quot;id&quot;: 1,
+    &quot;name&quot;: &quot;Terminal Norte&quot;,
+    &quot;client&quot;: &quot;Aeroporto Horizonte&quot;,
+    &quot;author&quot;: &quot;Analista local&quot;,
+    &quot;created&quot;: &quot;2026-12-17T16:16:57+00:00&quot;
+  },
+  &quot;dataset&quot;: {
+    &quot;id&quot;: 1,
+    &quot;filename&quot;: &quot;terminal.csv&quot;,
+    &quot;sha256&quot;: &quot;69b67c4395ded37954c090b0ee34794c948dcda1385faf88de1fc2d9eb59e132&quot;,
+    &quot;origin&quot;: &quot;Gerador sintético local • semente 427&quot;,
+    &quot;license&quot;: &quot;Exemplo de uso livre&quot;,
+    &quot;at&quot;: &quot;2026-12-17T16:16:57+00:00&quot;,
+    &quot;count&quot;: 659,
+    &quot;warnings&quot;: [
+      &quot;Chegadas simultâneas seguem a ordem do arquivo.&quot;
+    ],
+    &quot;synthetic&quot;: true,
+    &quot;limit&quot;: 10,
+    &quot;rate&quot;: 5000,
+    &quot;schema&quot;: &quot;passengers/1&quot;,
+    &quot;transformations&quot;: &quot;Colunas por nome, ID textual, tempos em segundos desde 06h local.&quot;,
+    &quot;units&quot;: {
+      &quot;chegada_s&quot;: &quot;s&quot;,
+      &quot;atendimento_s&quot;: &quot;s&quot;,
+      &quot;cost&quot;: &quot;centavos BRL&quot;,
+      &quot;p95&quot;: &quot;s&quot;,
+      &quot;mean&quot;: &quot;s&quot;,
+      &quot;maximum&quot;: &quot;s&quot;,
+      &quot;end&quot;: &quot;s&quot;,
+      &quot;rate&quot;: &quot;centavos/balcão-h&quot;,
+      &quot;limit&quot;: &quot;min&quot;
+    }
+  },
+  &quot;runs&quot;: [
+    {
+      &quot;id&quot;: 1,
+      &quot;name&quot;: &quot;Referência&quot;,
+      &quot;desks&quot;: 6,
+      &quot;key&quot;: &quot;3cba9d1a73aa4cecc301541d4b317f41b7a0a108eb0fac142b24e5253f4e7e2f&quot;,
+      &quot;model&quot;: &quot;checkin-fcfs/1&quot;,
+      &quot;algorithm&quot;: &quot;min-heap/1&quot;,
+      &quot;app&quot;: &quot;0.1.0&quot;,
+      &quot;schema&quot;: 1,
+      &quot;os&quot;: &quot;Windows-10-10.0.26300-SP0&quot;,
+      &quot;python&quot;: &quot;3.11.9&quot;,
+      &quot;seed&quot;: null,
+      &quot;assumptions&quot;: [
+        &quot;Uma fila vazia às 06h, ordem de chegada e desempate pela ordem do arquivo.&quot;,
+        &quot;Balcões idênticos em serviço contínuo até pelo menos 10h e até esvaziar a fila.&quot;,
+        &quot;Demanda fixa, sem abandono, prioridade ou pausas. Atendimento individual conhecido.&quot;,
+        &quot;Tarifa ilustrativa por balcão-hora, inclusive após 10h. Sem custos fixos.&quot;,
+        &quot;Limite hipotético aplicado ao P95 global da espera antes do atendimento.&quot;
+      ],
+      &quot;cached&quot;: false,
+      &quot;at&quot;: &quot;2026-12-17T16:16:58+00:00&quot;,
+      &quot;status&quot;: &quot;Calculado&quot;,
+      &quot;author&quot;: &quot;Analista local&quot;,
+      &quot;result&quot;: {
+        &quot;passengers&quot;: 659,
+        &quot;p95&quot;: 883,
+        &quot;mean&quot;: 369.01517450682854,
+        &quot;maximum&quot;: 949,
+        &quot;end&quot;: 14529,
+        &quot;utilization&quot;: 0.9057173010301237,
+        &quot;feasible&quot;: false,
+        &quot;violation&quot;: 283,
+        &quot;cost&quot;: 121075,
+        &quot;series&quot;: [
+          {
+            &quot;n&quot;: 32,
+            &quot;mean&quot;: 6.5,
+            &quot;p95&quot;: 46,
+            &quot;maximum&quot;: 52
+          },
+          {
+            &quot;n&quot;: 42,
+            &quot;mean&quot;: 15.666666666666666,
+            &quot;p95&quot;: 55,
+            &quot;maximum&quot;: 73
+          },
+          {
+            &quot;n&quot;: 55,
+            &quot;mean&quot;: 167.16363636363636,
+            &quot;p95&quot;: 295,
+            &quot;maximum&quot;: 304
+          },
+          {
+            &quot;n&quot;: 62,
+            &quot;mean&quot;: 409.43548387096774,
+            &quot;p95&quot;: 657,
+            &quot;maximum&quot;: 714
+          },
+          {
+            &quot;n&quot;: 51,
+            &quot;mean&quot;: 740.9215686274509,
+            &quot;p95&quot;: 818,
+            &quot;maximum&quot;: 828
+          },
+          {
+            &quot;n&quot;: 35,
+            &quot;mean&quot;: 636.6857142857143,
+            &quot;p95&quot;: 753,
+            &quot;maximum&quot;: 759
+          },
+          {
+            &quot;n&quot;: 26,
+            &quot;mean&quot;: 296.96153846153845,
+            &quot;p95&quot;: 497,
+            &quot;maximum&quot;: 521
+          },
+          {
+            &quot;n&quot;: 30,
+            &quot;mean&quot;: 6.266666666666667,
+            &quot;p95&quot;: 43,
+            &quot;maximum&quot;: 61
+          },
+          {
+            &quot;n&quot;: 44,
+            &quot;mean&quot;: 22.477272727272727,
+            &quot;p95&quot;: 72,
+            &quot;maximum&quot;: 127
+          },
+          {
+            &quot;n&quot;: 59,
+            &quot;mean&quot;: 162.4915254237288,
+            &quot;p95&quot;: 346,
+            &quot;maximum&quot;: 379
+          },
+          {
+            &quot;n&quot;: 65,
+            &quot;mean&quot;: 513.7692307692307,
+            &quot;p95&quot;: 697,
+            &quot;maximum&quot;: 712
+          },
+          {
+            &quot;n&quot;: 52,
+            &quot;mean&quot;: 844.6153846153846,
+            &quot;p95&quot;: 918,
+            &quot;maximum&quot;: 937
+          },
+          {
+            &quot;n&quot;: 36,
+            &quot;mean&quot;: 845.6388888888889,
+            &quot;p95&quot;: 928,
+            &quot;maximum&quot;: 949
+          },
+          {
+            &quot;n&quot;: 29,
+            &quot;mean&quot;: 612.5172413793103,
+            &quot;p95&quot;: 722,
+            &quot;maximum&quot;: 726
+          },
+          {
+            &quot;n&quot;: 23,
+            &quot;mean&quot;: 159.08695652173913,
+            &quot;p95&quot;: 363,
+            &quot;maximum&quot;: 373
+          },
+          {
+            &quot;n&quot;: 18,
+            &quot;mean&quot;: 0.0,
+            &quot;p95&quot;: 0,
+            &quot;maximum&quot;: 0
+          }
+        ],
+        &quot;checks&quot;: {
+          &quot;count&quot;: 659,
+          &quot;service_s&quot;: 78955,
+          &quot;min_wait_s&quot;: 0
+        }
+      }
+    },
+    {
+      &quot;id&quot;: 2,
+      &quot;name&quot;: &quot;Intermediário&quot;,
+      &quot;desks&quot;: 7,
+      &quot;key&quot;: &quot;edc728db5bdd71d3aade4ee36cbbbae1f58f09e5d934b5260a8e78f182f6943a&quot;,
+      &quot;model&quot;: &quot;checkin-fcfs/1&quot;,
+      &quot;algorithm&quot;: &quot;min-heap/1&quot;,
+      &quot;app&quot;: &quot;0.1.0&quot;,
+      &quot;schema&quot;: 1,
+      &quot;os&quot;: &quot;Windows-10-10.0.26300-SP0&quot;,
+      &quot;python&quot;: &quot;3.11.9&quot;,
+      &quot;seed&quot;: null,
+      &quot;assumptions&quot;: [
+        &quot;Uma fila vazia às 06h, ordem de chegada e desempate pela ordem do arquivo.&quot;,
+        &quot;Balcões idênticos em serviço contínuo até pelo menos 10h e até esvaziar a fila.&quot;,
+        &quot;Demanda fixa, sem abandono, prioridade ou pausas. Atendimento individual conhecido.&quot;,
+        &quot;Tarifa ilustrativa por balcão-hora, inclusive após 10h. Sem custos fixos.&quot;,
+        &quot;Limite hipotético aplicado ao P95 global da espera antes do atendimento.&quot;
+      ],
+      &quot;cached&quot;: false,
+      &quot;at&quot;: &quot;2026-12-17T16:16:58+00:00&quot;,
+      &quot;status&quot;: &quot;Calculado&quot;,
+      &quot;author&quot;: &quot;Analista local&quot;,
+      &quot;result&quot;: {
+        &quot;passengers&quot;: 659,
+        &quot;p95&quot;: 407,
+        &quot;mean&quot;: 135.36722306525039,
+        &quot;maximum&quot;: 495,
+        &quot;end&quot;: 14529,
+        &quot;utilization&quot;: 0.7763291151686774,
+        &quot;feasible&quot;: true,
+        &quot;violation&quot;: 0,
+        &quot;cost&quot;: 141254,
+        &quot;series&quot;: [
+          {
+            &quot;n&quot;: 32,
+            &quot;mean&quot;: 2.09375,
+            &quot;p95&quot;: 17,
+            &quot;maximum&quot;: 26
+          },
+          {
+            &quot;n&quot;: 42,
+            &quot;mean&quot;: 5.523809523809524,
+            &quot;p95&quot;: 36,
+            &quot;maximum&quot;: 47
+          },
+          {
+            &quot;n&quot;: 55,
+            &quot;mean&quot;: 76.07272727272728,
+            &quot;p95&quot;: 143,
+            &quot;maximum&quot;: 162
+          },
+          {
+            &quot;n&quot;: 62,
+            &quot;mean&quot;: 146.74193548387098,
+            &quot;p95&quot;: 290,
+            &quot;maximum&quot;: 363
+          },
+          {
+            &quot;n&quot;: 51,
+            &quot;mean&quot;: 314.05882352941177,
+            &quot;p95&quot;: 361,
+            &quot;maximum&quot;: 371
+          },
+          {
+            &quot;n&quot;: 35,
+            &quot;mean&quot;: 119.31428571428572,
+            &quot;p95&quot;: 262,
+            &quot;maximum&quot;: 276
+          },
+          {
+            &quot;n&quot;: 26,
+            &quot;mean&quot;: 0.2692307692307692,
+            &quot;p95&quot;: 1,
+            &quot;maximum&quot;: 6
+          },
+          {
+            &quot;n&quot;: 30,
+            &quot;mean&quot;: 0.0,
+            &quot;p95&quot;: 0,
+            &quot;maximum&quot;: 0
+          },
+          {
+            &quot;n&quot;: 44,
+            &quot;mean&quot;: 11.340909090909092,
+            &quot;p95&quot;: 59,
+            &quot;maximum&quot;: 69
+          },
+          {
+            &quot;n&quot;: 59,
+            &quot;mean&quot;: 80.89830508474576,
+            &quot;p95&quot;: 196,
+            &quot;maximum&quot;: 217
+          },
+          {
+            &quot;n&quot;: 65,
+            &quot;mean&quot;: 259.5846153846154,
+            &quot;p95&quot;: 367,
+            &quot;maximum&quot;: 377
+          },
+          {
+            &quot;n&quot;: 52,
+            &quot;mean&quot;: 416.9230769230769,
+            &quot;p95&quot;: 479,
+            &quot;maximum&quot;: 495
+          },
+          {
+            &quot;n&quot;: 36,
+            &quot;mean&quot;: 290.3333333333333,
+            &quot;p95&quot;: 414,
+            &quot;maximum&quot;: 416
+          },
+          {
+            &quot;n&quot;: 29,
+            &quot;mean&quot;: 39.62068965517241,
+            &quot;p95&quot;: 106,
+            &quot;maximum&quot;: 107
+          },
+          {
+            &quot;n&quot;: 23,
+            &quot;mean&quot;: 0.0,
+            &quot;p95&quot;: 0,
+            &quot;maximum&quot;: 0
+          },
+          {
+            &quot;n&quot;: 18,
+            &quot;mean&quot;: 0.0,
+            &quot;p95&quot;: 0,
+            &quot;maximum&quot;: 0
+          }
+        ],
+        &quot;checks&quot;: {
+          &quot;count&quot;: 659,
+          &quot;service_s&quot;: 78955,
+          &quot;min_wait_s&quot;: 0
+        }
+      }
+    },
+    {
+      &quot;id&quot;: 3,
+      &quot;name&quot;: &quot;Expandido&quot;,
+      &quot;desks&quot;: 8,
+      &quot;key&quot;: &quot;9f35a786544643b46cc0678d07a042ffeff0ad2fb2d184770b9af6b743b6fb75&quot;,
+      &quot;model&quot;: &quot;checkin-fcfs/1&quot;,
+      &quot;algorithm&quot;: &quot;min-heap/1&quot;,
+      &quot;app&quot;: &quot;0.1.0&quot;,
+      &quot;schema&quot;: 1,
+      &quot;os&quot;: &quot;Windows-10-10.0.26300-SP0&quot;,
+      &quot;python&quot;: &quot;3.11.9&quot;,
+      &quot;seed&quot;: null,
+      &quot;assumptions&quot;: [
+        &quot;Uma fila vazia às 06h, ordem de chegada e desempate pela ordem do arquivo.&quot;,
+        &quot;Balcões idênticos em serviço contínuo até pelo menos 10h e até esvaziar a fila.&quot;,
+        &quot;Demanda fixa, sem abandono, prioridade ou pausas. Atendimento individual conhecido.&quot;,
+        &quot;Tarifa ilustrativa por balcão-hora, inclusive após 10h. Sem custos fixos.&quot;,
+        &quot;Limite hipotético aplicado ao P95 global da espera antes do atendimento.&quot;
+      ],
+      &quot;cached&quot;: false,
+      &quot;at&quot;: &quot;2026-12-17T16:16:58+00:00&quot;,
+      &quot;status&quot;: &quot;Calculado&quot;,
+      &quot;author&quot;: &quot;Analista local&quot;,
+      &quot;result&quot;: {
+        &quot;passengers&quot;: 659,
+        &quot;p95&quot;: 152,
+        &quot;mean&quot;: 39.57359635811836,
+        &quot;maximum&quot;: 210,
+        &quot;end&quot;: 14529,
+        &quot;utilization&quot;: 0.6792879757725927,
+        &quot;feasible&quot;: true,
+        &quot;violation&quot;: 0,
+        &quot;cost&quot;: 161433,
+        &quot;series&quot;: [
+          {
+            &quot;n&quot;: 32,
+            &quot;mean&quot;: 0.125,
+            &quot;p95&quot;: 0,
+            &quot;maximum&quot;: 4
+          },
+          {
+            &quot;n&quot;: 42,
+            &quot;mean&quot;: 1.8333333333333333,
+            &quot;p95&quot;: 16,
+            &quot;maximum&quot;: 25
+          },
+          {
+            &quot;n&quot;: 55,
+            &quot;mean&quot;: 32.945454545454545,
+            &quot;p95&quot;: 81,
+            &quot;maximum&quot;: 96
+          },
+          {
+            &quot;n&quot;: 62,
+            &quot;mean&quot;: 58.774193548387096,
+            &quot;p95&quot;: 167,
+            &quot;maximum&quot;: 210
+          },
+          {
+            &quot;n&quot;: 51,
+            &quot;mean&quot;: 113.70588235294117,
+            &quot;p95&quot;: 208,
+            &quot;maximum&quot;: 209
+          },
+          {
+            &quot;n&quot;: 35,
+            &quot;mean&quot;: 0.7428571428571429,
+            &quot;p95&quot;: 4,
+            &quot;maximum&quot;: 22
+          },
+          {
+            &quot;n&quot;: 26,
+            &quot;mean&quot;: 0.0,
+            &quot;p95&quot;: 0,
+            &quot;maximum&quot;: 0
+          },
+          {
+            &quot;n&quot;: 30,
+            &quot;mean&quot;: 0.0,
+            &quot;p95&quot;: 0,
+            &quot;maximum&quot;: 0
+          },
+          {
+            &quot;n&quot;: 44,
+            &quot;mean&quot;: 6.2272727272727275,
+            &quot;p95&quot;: 44,
+            &quot;maximum&quot;: 60
+          },
+          {
+            &quot;n&quot;: 59,
+            &quot;mean&quot;: 40.40677966101695,
+            &quot;p95&quot;: 121,
+            &quot;maximum&quot;: 131
+          },
+          {
+            &quot;n&quot;: 65,
+            &quot;mean&quot;: 88.55384615384615,
+            &quot;p95&quot;: 152,
+            &quot;maximum&quot;: 159
+          },
+          {
+            &quot;n&quot;: 52,
+            &quot;mean&quot;: 116.63461538461539,
+            &quot;p95&quot;: 164,
+            &quot;maximum&quot;: 187
+          },
+          {
+            &quot;n&quot;: 36,
+            &quot;mean&quot;: 6.277777777777778,
+            &quot;p95&quot;: 45,
+            &quot;maximum&quot;: 49
+          },
+          {
+            &quot;n&quot;: 29,
+            &quot;mean&quot;: 0.41379310344827586,
+            &quot;p95&quot;: 6,
+            &quot;maximum&quot;: 6
+          },
+          {
+            &quot;n&quot;: 23,
+            &quot;mean&quot;: 0.0,
+            &quot;p95&quot;: 0,
+            &quot;maximum&quot;: 0
+          },
+          {
+            &quot;n&quot;: 18,
+            &quot;mean&quot;: 0.0,
+            &quot;p95&quot;: 0,
+            &quot;maximum&quot;: 0
+          }
+        ],
+        &quot;checks&quot;: {
+          &quot;count&quot;: 659,
+          &quot;service_s&quot;: 78955,
+          &quot;min_wait_s&quot;: 0
+        }
+      }
+    }
+  ],
+  &quot;best&quot;: 2,
+  &quot;frontier&quot;: [
+    2,
+    3
+  ]
+}</pre></body></html>

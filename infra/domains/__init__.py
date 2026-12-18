@@ -1,0 +1,1 @@
+"""Modelos independentes por domínio."""
