@@ -180,6 +180,10 @@ class Handler(BaseHTTPRequestHandler):
             )
         if path.startswith("/api/"):
             pid = int(query.get("pid", [1])[0])
+            if path == "/api/models":
+                from .models import MODEL_CATALOG
+
+                return self.reply(list(MODEL_CATALOG.values()))
             if path == "/api/observations":
                 return self.reply(
                     observations.read(

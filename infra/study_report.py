@@ -34,6 +34,15 @@ def render(project, entry):
     title = escape(entry["title"])
     proof = entry.get("parameter_evidence")
     references = ""
+    if entry["kind"] == "checkin_optimization":
+        data = entry["params"]["dataset"]
+        references = (
+            f"<h2>Base de passageiros</h2><p>Base #{cell(data['id'])} · "
+            f"{cell(data['count'])} passageiros · "
+            f"{'Dados sintéticos' if data['synthetic'] else 'Base importada'} · "
+            f"{cell(data['origin'])}<br>SHA-256 {cell(data['sha256'])}<br>"
+            f"SHA-256 normalizado {cell(data['normalized_sha256'])}</p>"
+        )
     if proof:
         line = proof["excerpt"]
         references = (

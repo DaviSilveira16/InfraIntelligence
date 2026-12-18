@@ -52,6 +52,7 @@ def transfer(source, target, pid):
                 "external",
                 "terminal",
                 "qualification",
+                "checkin_optimization",
             ):
                 snap = json.loads(row["snapshot"])
                 if row["kind"] == "external":
@@ -67,6 +68,9 @@ def transfer(source, target, pid):
                 if row["kind"] == "qualification":
                     for proof in snap["params"]["references"]:
                         proof["study"] = mapping[("studies", proof["study"])]
+                if row["kind"] == "checkin_optimization":
+                    data = snap["params"]["dataset"]
+                    data["id"] = mapping[("datasets", data["id"])]
                 row["snapshot"] = json.dumps(snap)
             placeholders = ",".join("?" for _ in row)
             new = dst.execute(

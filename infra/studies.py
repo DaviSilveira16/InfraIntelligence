@@ -10,10 +10,16 @@ from pathlib import Path
 import psutil
 
 from .core import VERSION, digest, event, integer, label, now
-from .intake import Invalid, unique_keys
+from .intake import Invalid, parse, unique_keys
 
 
 def analyze(kind, params, raw, ext, ids_raw):
+    if kind == "checkin_optimization":
+        from .models import CheckinProblem, solve_checkin
+
+        return solve_checkin(
+            params["rows"], CheckinProblem.from_params(params["configuration"])
+        )
     if kind == "qualification":
         from .qualification import assess
 
@@ -202,6 +208,45 @@ def add(store, pid, body):
             "file": base64.b64encode(raw_example),
         }
     filename = label(body.get("filename", "parametros.json"), 160)
+    compute_params = None
+    if kind == "checkin_optimization":
+        from dataclasses import asdict
+
+        from .models import CHECKIN, CheckinProblem
+
+        if body.get("file") or body.get("ids"):
+            raise Invalid("Selecione uma base de passageiros já importada.")
+        configuration = asdict(CheckinProblem.from_params(params))
+        with store.connect() as db:
+            data = store.dataset(db, pid, integer(body.get("did"), 2**31))
+            meta = json.loads(data["meta"])
+            if (
+                digest(data["raw"]) != meta["sha256"]
+                or meta["schema"] != CHECKIN["input_schema"]
+            ):
+                raise Invalid("Use uma base de passageiros íntegra e compatível.")
+            rows, _ = parse(meta["filename"], data["raw"], meta.get("mapping"))
+            if json.loads(json.dumps(rows)) != json.loads(data["rows_json"]):
+                raise Invalid("Os dados normalizados divergem do arquivo original.")
+            params = {
+                "model": CHECKIN["problem"],
+                "dataset": {
+                    "id": data["id"],
+                    "sha256": meta["sha256"],
+                    "normalized_sha256": digest(
+                        json.dumps(
+                            rows, ensure_ascii=False, separators=(",", ":")
+                        ).encode("utf8")
+                    ),
+                    "schema": meta["schema"],
+                    "count": len(rows),
+                    "origin": meta["origin"],
+                    "synthetic": meta["synthetic"],
+                    "mapping": meta.get("mapping"),
+                },
+                "configuration": configuration,
+            }
+            compute_params = {"rows": rows, "configuration": configuration}
     if kind == "qualification":
         from .qualification import references
 
@@ -268,7 +313,13 @@ def add(store, pid, body):
         else:
             result = indicator(state, params)
     else:
-        result = isolated(kind, params, raw, Path(filename).suffix.lower(), ids_raw)
+        result = isolated(
+            kind,
+            compute_params if compute_params is not None else params,
+            raw,
+            Path(filename).suffix.lower(),
+            ids_raw,
+        )
     if kind == "geo" and body.get("overlay"):
         state = store.state(pid, integer(body["did"], 2**31))
         scenarios = {run["desks"]: run for run in state["runs"]}

@@ -24,6 +24,12 @@ Balcões | Média (min) | P95 (s) | Custo (R$) | Restrição
 
 No teste exaustivo de 1 a 64, sete balcões minimizam o custo viável para estes dados e hipóteses. A curva e o cartão de menor espera podem apontar para outro cenário. Não se infere segurança, capacidade real, conformidade ou ganho de produtividade.
 
+### Problema configurável de otimização de check-in
+
+Em **Estudos e modelos → Otimização de recursos de check-in**, selecione a base importada, a faixa inteira de balcões, a meta P95 em segundos, a tarifa por balcão-hora e, opcionalmente, o orçamento do turno. O estudo permite minimizar custo (desempate por P95 e número de balcões), minimizar P95 (desempate por custo e número de balcões) ou obter a fronteira completa de Pareto. O método enumera integralmente a faixa declarada com a fila FCFS. Se nenhuma alternativa satisfaz simultaneamente as restrições, o estado é inviável nessa faixa. A tabela apresenta as duas violações individualmente. A tarifa de cálculo é registrada em centavos BRL e o custo do turno usa o arredondamento inteiro documentado acima.
+
+O catálogo local `/api/models` identifica o contrato `checkin-optimization/1` e o modelo `checkin-fcfs/1`. O estudo persiste configuração, resultado, hipóteses, formulação e critério de conclusão, com ID da base, hash original e hash normalizado. A importação é conferida novamente em relação aos registros normalizados. O dossiê JSON, o relatório HTML e a transferência de projeto preservam a proveniência. Os [testes de otimização](../tests/test_models.py) cobrem o caso manual, os objetivos, orçamento, inviabilidade, a enumeração 1–64, integridade, isolamento e transferência. O [teste no Chrome](../tests/optimization.spec.ts) percorre a configuração, a fronteira, o registro e a inviabilidade pelo fluxo da interface.
+
 ## Evidências e critérios de repetição
 
 - O ensaio da versão 0.8.0 passou em **67 testes Python da edição local, 1 ensaio Python PostgreSQL/PostGIS e 16 testes no Chrome**. A suíte local pula o teste corporativo quando o servidor opcional está ausente. A execução separada pelo script de ensaio confirmou o login por TLS, a migração e restauração de um projeto fictício, a indexação de feições em SRID 4326, o isolamento entre clientes, as permissões, a ordem de revisão/aceite e a impossibilidade de alteração da auditoria por membros comuns.

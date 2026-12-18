@@ -1,7 +1,14 @@
 import { useState } from "react";
-import { api, fmt, money, type State } from "./model";
+import { api, fmt, money, type Run, type State } from "./model";
 
-export function Pareto({ state }: { state: State }) {
+type ParetoData = {
+  runs: (Pick<Run, "id" | "name" | "desks"> & {
+    result: Pick<Run["result"], "cost" | "p95" | "feasible">;
+  })[];
+  frontier: number[];
+};
+
+export function Pareto({ state }: { state: ParetoData }) {
   const { runs, frontier } = state;
   const maxWait = Math.max(1, ...runs.map((r) => r.result.p95));
   const high = Math.max(1, ...runs.map((r) => r.result.cost));
@@ -17,7 +24,7 @@ export function Pareto({ state }: { state: State }) {
       <h2>Custo e espera</h2>
       <p>
         A linha liga as alternativas viáveis da fronteira de Pareto. Cinza
-        indica uma opção dominada e vermelho indica violação do limite.
+        indica uma opção dominada e vermelho indica violação de restrições.
       </p>
       <svg viewBox="0 0 800 294" width="100%" aria-label="Fronteira de Pareto">
         {[0, 0.25, 0.5, 0.75, 1].map((f) => (

@@ -17,10 +17,20 @@ import pilotExample from "../examples/ensaio-pareado-sintetico.json";
 import apronExample from "../examples/patio-sintetico.json";
 import { Discipline, Matrix, ParameterEvidence, disciplines } from "./Evidence";
 import { changedFields, compareSpatial, type Row } from "./revisions";
+import {
+  CheckinFields,
+  checkinParams,
+  OptimizationView,
+  type Optimization,
+} from "./CheckinOptimization";
 const Spatial = lazy(() => import("./Spatial"));
 const ApronPlan = lazy(() => import("./ApronPlan"));
 const RouteProfile = lazy(() => import("./RouteProfile"));
 const kinds = {
+  checkin_optimization: [
+    "Otimização de recursos de check-in",
+    "Formule o dimensionamento de balcões, escolha o objetivo e restrições, execute a enumeração e consulte a fronteira de Pareto.",
+  ],
   qualification: [
     "Conferência sintética de resultados",
     "Compare indicadores de estudos deste projeto com valores de referência e tolerâncias declaradas. Cada critério guarda a origem. O resultado fica disponível para revisão humana.",
@@ -267,6 +277,7 @@ const connectorProfiles = {
   cast: "CAST",
 };
 const defaultDiscipline: Partial<Record<Kind, string>> = {
+  checkin_optimization: "Aeroportos",
   terminal: "Aeroportos",
   terminal_validation: "Aeroportos",
   staff: "Aeroportos",
@@ -290,6 +301,7 @@ type Summary = {
   discipline: string;
 };
 type Entry = Summary & {
+  params?: { dataset?: { id: number; sha256: string; synthetic: boolean } };
   parameter_evidence?: {
     sid: number;
     item: number;
@@ -313,6 +325,7 @@ type Entry = Summary & {
     alignments?: RouteAlignment[];
     sensitivity?: Row[];
     details?: { title: string; message: string; rows: Row[] };
+    optimization?: Optimization;
     features?: Geometry[];
     meshes?: MeshData[];
   };
@@ -709,16 +722,19 @@ export function Studies({ state }: { state: State }) {
         discipline: data.discipline,
         overlay: !!data.overlay,
         source: data.source,
-        params: data.params
-          ? { ...JSON.parse(String(data.params)), method: data.method }
-          : kind === "ifc"
-            ? {
-                meshValues: Number(data.meshValues ?? 120000),
-                simplifyMm: Number(data.simplifyMm ?? 0),
-              }
-            : kind === "external" && externalProfile
-              ? { profile: externalProfile }
-              : {},
+        params:
+          kind === "checkin_optimization"
+            ? checkinParams(data)
+            : data.params
+              ? { ...JSON.parse(String(data.params)), method: data.method }
+              : kind === "ifc"
+                ? {
+                    meshValues: Number(data.meshValues ?? 120000),
+                    simplifyMm: Number(data.simplifyMm ?? 0),
+                  }
+                : kind === "external" && externalProfile
+                  ? { profile: externalProfile }
+                  : {},
         file: file ? await fileData(file) : undefined,
         filename: file?.name,
         ids: ids?.size ? await fileData(ids) : "",
@@ -855,6 +871,9 @@ export function Studies({ state }: { state: State }) {
               </label>
             </div>
             <p>{kinds[kind][1]}</p>
+            {kind === "checkin_optimization" && (
+              <CheckinFields dataset={state.dataset} />
+            )}
             {kind === "qualification" && (
               <p>
                 Consulte os IDs em Abrir estudo. Os nomes dos indicadores
@@ -970,7 +989,8 @@ export function Studies({ state }: { state: State }) {
                 </select>
               </label>
             )}
-            {(!(kind in templates) || kind === "terminal_validation") &&
+            {kind !== "checkin_optimization" &&
+              (!(kind in templates) || kind === "terminal_validation") &&
               !(kind === "external" && externalProfile) && (
                 <label>
                   Arquivo autorizado
@@ -1092,6 +1112,7 @@ export function Studies({ state }: { state: State }) {
                 required
                 maxLength={180}
                 defaultValue={
+                  kind === "checkin_optimization" ||
                   (kind in templates && kind !== "terminal_validation") ||
                   (kind === "external" && externalProfile)
                     ? "Hipóteses sintéticas v1"
@@ -1099,7 +1120,12 @@ export function Studies({ state }: { state: State }) {
                 }
               />
             </label>
-            <button disabled={busy} className="primary">
+            <button
+              disabled={
+                busy || (kind === "checkin_optimization" && !state.dataset)
+              }
+              className="primary"
+            >
               {busy ? "Processando…" : "Executar estudo"}
             </button>
           </form>
@@ -1131,6 +1157,18 @@ export function Studies({ state }: { state: State }) {
             {entry.filename} · {date(entry.created)} · {entry.source}
           </small>
           <code>SHA-256 {entry.sha256}</code>
+          {entry.kind === "checkin_optimization" && entry.params?.dataset && (
+            <p>
+              Base de passageiros #{entry.params.dataset.id} ·{" "}
+              {entry.params.dataset.synthetic
+                ? "Dados sintéticos"
+                : "Base importada"}{" "}
+              · SHA-256 {entry.params.dataset.sha256}
+            </p>
+          )}
+          {result.optimization && (
+            <OptimizationView result={result.optimization} />
+          )}
           {entry.parameter_evidence && (
             <p>
               {entry.parameter_evidence.stage_name} ·{" "}
