@@ -14,6 +14,10 @@ from .intake import Invalid, parse, unique_keys
 
 
 def analyze(kind, params, raw, ext, ids_raw):
+    if kind == "rules":
+        from .rules import evaluate
+
+        return evaluate(params)
     if kind == "economics":
         from .economics import evaluate
 
@@ -213,6 +217,12 @@ def add(store, pid, body):
         }
     filename = label(body.get("filename", "parametros.json"), 160)
     compute_params = None
+    if kind == "rules":
+        from .rules import prepare
+
+        if body.get("file") or body.get("ids"):
+            raise Invalid("Selecione uma origem registrada no projeto.")
+        params, compute_params = prepare(store, pid, params)
     if kind == "economics":
         from .economics import prepare
 
@@ -240,7 +250,12 @@ def add(store, pid, body):
 
         if body.get("file") or body.get("ids"):
             raise Invalid("Selecione uma base de passageiros já importada.")
-        configuration = asdict(CheckinProblem.from_params(params))
+        validation_study = params.get("validation_study")
+        configuration = asdict(
+            CheckinProblem.from_params(
+                {k: v for k, v in params.items() if k != "validation_study"}
+            )
+        )
         with store.connect() as db:
             data = store.dataset(db, pid, integer(body.get("did"), 2**31))
             meta = json.loads(data["meta"])
@@ -270,6 +285,36 @@ def add(store, pid, body):
                 },
                 "configuration": configuration,
             }
+            if validation_study is not None:
+                sid = integer(validation_study, 2**31)
+                validation = db.execute(
+                    "SELECT snapshot FROM studies WHERE id=? AND project=? AND kind='rules'",
+                    (sid, pid),
+                ).fetchone()
+                if not validation:
+                    raise Invalid("Validação ausente neste projeto.")
+                snapshot = json.loads(validation["snapshot"])
+                target = snapshot["params"]["target"]
+                if (
+                    target["kind"] != "dataset"
+                    or target["id"] != data["id"]
+                    or target["sha256"] != meta["sha256"]
+                ):
+                    raise Invalid(
+                        "Vincule uma validação da mesma revisão de passageiros."
+                    )
+                params["validation"] = {
+                    "id": sid,
+                    "sha256": snapshot["sha256"],
+                    "divergences": sum(
+                        r["status"] == "fail"
+                        for r in snapshot["result"]["validation"]["rules"]
+                    ),
+                    "human_review": sum(
+                        r["status"] == "review"
+                        for r in snapshot["result"]["validation"]["rules"]
+                    ),
+                }
             compute_params = {"rows": rows, "configuration": configuration}
     if kind == "qualification":
         from .qualification import references
@@ -460,6 +505,7 @@ def read(store, pid, sid=None):
                        json_extract(snapshot,'$.params.configuration.target_s') AS target_s,
                        json_extract(snapshot,'$.params.configuration.rate_cents') AS rate_cents,
                        json_extract(snapshot,'$.params.configuration.budget_cents') AS budget_cents
+                       ,CASE WHEN json_extract(snapshot,'$.params.target.kind')='dataset' THEN json_extract(snapshot,'$.params.target.id') END AS target_dataset_id
                        FROM studies WHERE project=? ORDER BY id DESC""",
                     (pid,),
                 )

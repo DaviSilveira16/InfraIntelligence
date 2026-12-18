@@ -104,3 +104,25 @@ test("executa lote DOE vinculado ao problema e preserva as restrições", async 
     page.getByText(new RegExp(`Otimização de origem #${sid} · P95 ≤ 450 s`)),
   ).toBeVisible();
 });
+
+test("valida base por regras e vincula o resultado à formulação", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Estudos e modelos" }).click();
+  await page.getByLabel("Disciplina ou análise").selectOption("rules");
+  await page.getByRole("button", { name: "Executar estudo" }).click();
+  await expect(page.getByText(/3 regras sobre 659 registros/)).toBeVisible();
+  const sid = await page.getByLabel("Abrir estudo").inputValue();
+  await page.getByRole("button", { name: "Novo estudo" }).click();
+  await page
+    .getByLabel("Disciplina ou análise")
+    .selectOption("checkin_optimization");
+  await page.getByLabel("Validação de origem").selectOption(sid);
+  await page.getByRole("button", { name: "Executar estudo" }).click();
+  await expect(
+    page.getByText(
+      new RegExp(`Validação vinculada #${sid} · 0 regras divergentes`),
+    ),
+  ).toBeVisible();
+});

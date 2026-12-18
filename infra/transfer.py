@@ -54,6 +54,7 @@ def transfer(source, target, pid):
                 "qualification",
                 "checkin_optimization",
                 "economics",
+                "rules",
             ):
                 snap = json.loads(row["snapshot"])
                 if row["kind"] == "external":
@@ -72,9 +73,26 @@ def transfer(source, target, pid):
                 if row["kind"] == "checkin_optimization":
                     data = snap["params"]["dataset"]
                     data["id"] = mapping[("datasets", data["id"])]
+                    if validation := snap["params"].get("validation"):
+                        validation["id"] = mapping[("studies", validation["id"])]
                 if row["kind"] == "economics":
                     optimization = snap["params"]["optimization"]
                     optimization["id"] = mapping[("studies", optimization["id"])]
+                if row["kind"] == "rules":
+                    params = snap["params"]
+                    target_ref = params["target"]
+                    table_ref = (
+                        "datasets" if target_ref["kind"] == "dataset" else "studies"
+                    )
+                    target_ref["id"] = mapping[(table_ref, target_ref["id"])]
+                    if previous := params.get("previous_validation"):
+                        previous["id"] = mapping[("studies", previous["id"])]
+                    for rule in params["rules"]:
+                        if proof := rule.get("document"):
+                            proof["sid"] = mapping[("studies", proof["sid"])]
+                            proof["finding_id"] = mapping[
+                                ("findings", proof["finding_id"])
+                            ]
                 row["snapshot"] = json.dumps(snap)
             placeholders = ",".join("?" for _ in row)
             new = dst.execute(

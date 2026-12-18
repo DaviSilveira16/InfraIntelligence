@@ -43,6 +43,8 @@ def render(project, entry):
             f"{cell(data['origin'])}<br>SHA-256 {cell(data['sha256'])}<br>"
             f"SHA-256 normalizado {cell(data['normalized_sha256'])}</p>"
         )
+        if validation := entry["params"].get("validation"):
+            references += f"<p>Validação vinculada #{cell(validation['id'])} · {cell(validation['divergences'])} regras divergentes · {cell(validation['human_review'])} em revisão humana · SHA-256 {cell(validation['sha256'])}</p>"
     if entry["kind"] == "economics":
         source = entry["params"]["optimization"]
         references = (
@@ -51,6 +53,15 @@ def render(project, entry):
             f"SHA-256 do resultado {cell(source['result_sha256'])}<br>"
             f"SHA-256 da base de passageiros {cell(source['dataset_sha256'])}</p>"
         )
+    if entry["kind"] == "rules":
+        target = entry["params"]["target"]
+        references = f"<h2>Origem da validação</h2><p>{cell(target['kind'])} #{cell(target['id'])} · {cell(target['model'])}<br>SHA-256 {cell(target['sha256'])}<br>SHA-256 dos registros {cell(target['rows_sha256'])}</p>"
+        if previous := entry["params"].get("previous_validation"):
+            references += f"<p>Validação anterior #{cell(previous['id'])} · {cell(previous['sha256'])}</p>"
+        for rule in entry["params"]["rules"]:
+            if proof := rule.get("document"):
+                excerpt = proof["excerpt"]
+                references += f"<p>Regra {cell(rule['id'])} · {cell(proof['filename'])} · página {cell(excerpt['Página'])}, linha {cell(excerpt['Linha'])} · SHA-256 {cell(proof['sha256'])}</p><blockquote>{cell(excerpt['Trecho'])}</blockquote>"
     if proof:
         line = proof["excerpt"]
         references = (

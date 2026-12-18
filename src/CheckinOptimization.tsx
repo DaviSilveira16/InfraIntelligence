@@ -1,7 +1,13 @@
 import { Pareto } from "./Comparison";
 import { type Base } from "./model";
 
-export function CheckinFields({ dataset }: { dataset: Base | null }) {
+export function CheckinFields({
+  dataset,
+  validations = [],
+}: {
+  dataset: Base | null;
+  validations?: { id: number; title: string }[];
+}) {
   if (!dataset)
     return <p>Importe uma base de passageiros antes de otimizar.</p>;
   return (
@@ -10,6 +16,19 @@ export function CheckinFields({ dataset }: { dataset: Base | null }) {
         Base #{dataset.id} · {dataset.count} passageiros ·{" "}
         {dataset.synthetic ? "Dados sintéticos" : "Base importada"}
       </p>
+      {validations.length > 0 && (
+        <label>
+          Validação de origem (opcional)
+          <select name="validation_study">
+            <option value="">Sem validação adicional vinculada</option>
+            {validations.map((v) => (
+              <option key={v.id} value={v.id}>
+                #{v.id} · {v.title}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <div className="fields">
         <label>
           Mínimo de balcões
@@ -92,6 +111,9 @@ export function checkinParams(data: Record<string, FormDataEntryValue>) {
     budget_cents:
       data.budget === "" ? null : Math.round(Number(data.budget) * 100),
     objective: data.objective,
+    validation_study: data.validation_study
+      ? Number(data.validation_study)
+      : null,
   };
 }
 

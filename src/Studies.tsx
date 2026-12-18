@@ -24,10 +24,15 @@ import {
   type Optimization,
 } from "./CheckinOptimization";
 import { EconomicFields } from "./EconomicStudy";
+import { RuleFields, ruleParams } from "./RuleFields";
 const Spatial = lazy(() => import("./Spatial"));
 const ApronPlan = lazy(() => import("./ApronPlan"));
 const RouteProfile = lazy(() => import("./RouteProfile"));
 const kinds = {
+  rules: [
+    "Validação automática por regras",
+    "Verifique dados e indicadores com regras versionadas, severidades, unidades, evidências e acompanhamento de correções.",
+  ],
   checkin_optimization: [
     "Otimização de recursos de check-in",
     "Formule o dimensionamento de balcões, escolha o objetivo e restrições, execute a enumeração e consulte a fronteira de Pareto.",
@@ -305,11 +310,20 @@ type Summary = {
   kind: Kind;
   created: string;
   discipline: string;
+  target_dataset_id?: number;
 };
 type Entry = Summary & {
   params?: {
     dataset?: { id: number; sha256: string; synthetic: boolean };
     optimization?: { id: number; sha256: string; result_sha256: string };
+    target?: { id: number; kind: string; sha256: string; rows_sha256: string };
+    previous_validation?: { id: number; sha256: string };
+    validation?: {
+      id: number;
+      sha256: string;
+      divergences: number;
+      human_review: number;
+    };
   };
   parameter_evidence?: {
     sid: number;
@@ -740,16 +754,18 @@ export function Studies({ state }: { state: State }) {
                   ...JSON.parse(String(data.economicParams)),
                   optimization_study: Number(data.optimization_study),
                 }
-              : data.params
-                ? { ...JSON.parse(String(data.params)), method: data.method }
-                : kind === "ifc"
-                  ? {
-                      meshValues: Number(data.meshValues ?? 120000),
-                      simplifyMm: Number(data.simplifyMm ?? 0),
-                    }
-                  : kind === "external" && externalProfile
-                    ? { profile: externalProfile }
-                    : {},
+              : kind === "rules"
+                ? ruleParams(data)
+                : data.params
+                  ? { ...JSON.parse(String(data.params)), method: data.method }
+                  : kind === "ifc"
+                    ? {
+                        meshValues: Number(data.meshValues ?? 120000),
+                        simplifyMm: Number(data.simplifyMm ?? 0),
+                      }
+                    : kind === "external" && externalProfile
+                      ? { profile: externalProfile }
+                      : {},
         file: file ? await fileData(file) : undefined,
         filename: file?.name,
         ids: ids?.size ? await fileData(ids) : "",
@@ -887,13 +903,23 @@ export function Studies({ state }: { state: State }) {
             </div>
             <p>{kinds[kind][1]}</p>
             {kind === "checkin_optimization" && (
-              <CheckinFields dataset={state.dataset} />
+              <CheckinFields
+                dataset={state.dataset}
+                validations={items.filter(
+                  (s) =>
+                    s.kind === "rules" &&
+                    s.target_dataset_id === state.dataset?.id,
+                )}
+              />
             )}
             {kind === "economics" && (
               <EconomicFields
                 pid={pid}
                 sources={items.filter((s) => s.kind === "checkin_optimization")}
               />
+            )}
+            {kind === "rules" && (
+              <RuleFields dataset={state.dataset} sources={items} />
             )}
             {kind === "qualification" && (
               <p>
@@ -1012,6 +1038,7 @@ export function Studies({ state }: { state: State }) {
             )}
             {kind !== "checkin_optimization" &&
               kind !== "economics" &&
+              kind !== "rules" &&
               (!(kind in templates) || kind === "terminal_validation") &&
               !(kind === "external" && externalProfile) && (
                 <label>
@@ -1136,6 +1163,7 @@ export function Studies({ state }: { state: State }) {
                 defaultValue={
                   kind === "checkin_optimization" ||
                   kind === "economics" ||
+                  kind === "rules" ||
                   (kind in templates && kind !== "terminal_validation") ||
                   (kind === "external" && externalProfile)
                     ? "Hipóteses sintéticas v1"
@@ -1148,7 +1176,10 @@ export function Studies({ state }: { state: State }) {
                 busy ||
                 (kind === "checkin_optimization" && !state.dataset) ||
                 (kind === "economics" &&
-                  !items.some((s) => s.kind === "checkin_optimization"))
+                  !items.some((s) => s.kind === "checkin_optimization")) ||
+                (kind === "rules" &&
+                  !state.dataset &&
+                  !items.some((s) => s.kind !== "rules"))
               }
               className="primary"
             >
@@ -1183,6 +1214,26 @@ export function Studies({ state }: { state: State }) {
             {entry.filename} · {date(entry.created)} · {entry.source}
           </small>
           <code>SHA-256 {entry.sha256}</code>
+          {entry.params?.target && (
+            <p>
+              Origem da validação ·{" "}
+              {entry.params.target.kind === "dataset" ? "Base" : "Estudo"} #
+              {entry.params.target.id} · SHA-256 {entry.params.target.sha256}
+            </p>
+          )}
+          {entry.params?.previous_validation && (
+            <p>
+              Validação anterior #{entry.params.previous_validation.id} ·
+              SHA-256 {entry.params.previous_validation.sha256}
+            </p>
+          )}
+          {entry.params?.validation && (
+            <p>
+              Validação vinculada #{entry.params.validation.id} ·{" "}
+              {entry.params.validation.divergences} regras divergentes ·{" "}
+              {entry.params.validation.human_review} em revisão humana
+            </p>
+          )}
           {entry.kind === "checkin_optimization" && entry.params?.dataset && (
             <p>
               Base de passageiros #{entry.params.dataset.id} ·{" "}
