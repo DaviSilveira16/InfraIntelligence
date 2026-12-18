@@ -23,6 +23,7 @@ import {
   OptimizationView,
   type Optimization,
 } from "./CheckinOptimization";
+import { EconomicFields } from "./EconomicStudy";
 const Spatial = lazy(() => import("./Spatial"));
 const ApronPlan = lazy(() => import("./ApronPlan"));
 const RouteProfile = lazy(() => import("./RouteProfile"));
@@ -30,6 +31,10 @@ const kinds = {
   checkin_optimization: [
     "Otimização de recursos de check-in",
     "Formule o dimensionamento de balcões, escolha o objetivo e restrições, execute a enumeração e consulte a fronteira de Pareto.",
+  ],
+  economics: [
+    "Engenharia de custos e fluxo de caixa",
+    "Compare os investimentos vinculados à otimização de check-in com VPL, TIR, payback, custo de ciclo de vida, risco e sensibilidade.",
   ],
   qualification: [
     "Conferência sintética de resultados",
@@ -278,6 +283,7 @@ const connectorProfiles = {
 };
 const defaultDiscipline: Partial<Record<Kind, string>> = {
   checkin_optimization: "Aeroportos",
+  economics: "Aeroportos",
   terminal: "Aeroportos",
   terminal_validation: "Aeroportos",
   staff: "Aeroportos",
@@ -301,7 +307,10 @@ type Summary = {
   discipline: string;
 };
 type Entry = Summary & {
-  params?: { dataset?: { id: number; sha256: string; synthetic: boolean } };
+  params?: {
+    dataset?: { id: number; sha256: string; synthetic: boolean };
+    optimization?: { id: number; sha256: string; result_sha256: string };
+  };
   parameter_evidence?: {
     sid: number;
     item: number;
@@ -325,6 +334,7 @@ type Entry = Summary & {
     alignments?: RouteAlignment[];
     sensitivity?: Row[];
     details?: { title: string; message: string; rows: Row[] };
+    sections?: { title: string; message: string; rows: Row[] }[];
     optimization?: Optimization;
     features?: Geometry[];
     meshes?: MeshData[];
@@ -725,16 +735,21 @@ export function Studies({ state }: { state: State }) {
         params:
           kind === "checkin_optimization"
             ? checkinParams(data)
-            : data.params
-              ? { ...JSON.parse(String(data.params)), method: data.method }
-              : kind === "ifc"
-                ? {
-                    meshValues: Number(data.meshValues ?? 120000),
-                    simplifyMm: Number(data.simplifyMm ?? 0),
-                  }
-                : kind === "external" && externalProfile
-                  ? { profile: externalProfile }
-                  : {},
+            : kind === "economics"
+              ? {
+                  ...JSON.parse(String(data.economicParams)),
+                  optimization_study: Number(data.optimization_study),
+                }
+              : data.params
+                ? { ...JSON.parse(String(data.params)), method: data.method }
+                : kind === "ifc"
+                  ? {
+                      meshValues: Number(data.meshValues ?? 120000),
+                      simplifyMm: Number(data.simplifyMm ?? 0),
+                    }
+                  : kind === "external" && externalProfile
+                    ? { profile: externalProfile }
+                    : {},
         file: file ? await fileData(file) : undefined,
         filename: file?.name,
         ids: ids?.size ? await fileData(ids) : "",
@@ -874,6 +889,12 @@ export function Studies({ state }: { state: State }) {
             {kind === "checkin_optimization" && (
               <CheckinFields dataset={state.dataset} />
             )}
+            {kind === "economics" && (
+              <EconomicFields
+                pid={pid}
+                sources={items.filter((s) => s.kind === "checkin_optimization")}
+              />
+            )}
             {kind === "qualification" && (
               <p>
                 Consulte os IDs em Abrir estudo. Os nomes dos indicadores
@@ -990,6 +1011,7 @@ export function Studies({ state }: { state: State }) {
               </label>
             )}
             {kind !== "checkin_optimization" &&
+              kind !== "economics" &&
               (!(kind in templates) || kind === "terminal_validation") &&
               !(kind === "external" && externalProfile) && (
                 <label>
@@ -1113,6 +1135,7 @@ export function Studies({ state }: { state: State }) {
                 maxLength={180}
                 defaultValue={
                   kind === "checkin_optimization" ||
+                  kind === "economics" ||
                   (kind in templates && kind !== "terminal_validation") ||
                   (kind === "external" && externalProfile)
                     ? "Hipóteses sintéticas v1"
@@ -1122,7 +1145,10 @@ export function Studies({ state }: { state: State }) {
             </label>
             <button
               disabled={
-                busy || (kind === "checkin_optimization" && !state.dataset)
+                busy ||
+                (kind === "checkin_optimization" && !state.dataset) ||
+                (kind === "economics" &&
+                  !items.some((s) => s.kind === "checkin_optimization"))
               }
               className="primary"
             >
@@ -1168,6 +1194,18 @@ export function Studies({ state }: { state: State }) {
           )}
           {result.optimization && (
             <OptimizationView result={result.optimization} />
+          )}
+          {entry.params?.optimization && (
+            <p>
+              Estudo de origem{" "}
+              <button
+                type="button"
+                onClick={() => void read(entry.params!.optimization!.id)}
+              >
+                #{entry.params.optimization.id}
+              </button>{" "}
+              · SHA-256 do resultado {entry.params.optimization.result_sha256}
+            </p>
           )}
           {entry.parameter_evidence && (
             <p>
@@ -1336,34 +1374,39 @@ export function Studies({ state }: { state: State }) {
               </div>
             </>
           )}
-          {!!result.details?.rows.length && (
-            <>
-              <h3>{result.details.title}</h3>
-              <p>{result.details.message}</p>
-              <div className="scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      {Object.keys(result.details.rows[0]).map((name) => (
-                        <th scope="col" key={name}>
-                          {name}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {result.details.rows.map((row, i) => (
-                      <tr key={i}>
-                        {Object.entries(row).map(([key, value]) => (
-                          <td key={key}>{cell(value)}</td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
+          {[result.details, ...(result.sections ?? [])]
+            .filter((section) => !!section?.rows.length)
+            .map(
+              (section) =>
+                section && (
+                  <div key={section.title}>
+                    <h3>{section.title}</h3>
+                    <p>{section.message}</p>
+                    <div className="scroll">
+                      <table>
+                        <thead>
+                          <tr>
+                            {Object.keys(section.rows[0]).map((name) => (
+                              <th scope="col" key={name}>
+                                {name}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {section.rows.map((row, i) => (
+                            <tr key={i}>
+                              {Object.entries(row).map(([key, value]) => (
+                                <td key={key}>{cell(value)}</td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                ),
+            )}
           <form>
             <div className="fields">
               <label>

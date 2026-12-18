@@ -43,6 +43,14 @@ def render(project, entry):
             f"{cell(data['origin'])}<br>SHA-256 {cell(data['sha256'])}<br>"
             f"SHA-256 normalizado {cell(data['normalized_sha256'])}</p>"
         )
+    if entry["kind"] == "economics":
+        source = entry["params"]["optimization"]
+        references = (
+            f"<h2>Alternativas de engenharia vinculadas</h2><p>Estudo #{cell(source['id'])} · {cell(source['model'])}<br>"
+            f"SHA-256 do estudo {cell(source['sha256'])}<br>"
+            f"SHA-256 do resultado {cell(source['result_sha256'])}<br>"
+            f"SHA-256 da base de passageiros {cell(source['dataset_sha256'])}</p>"
+        )
     if proof:
         line = proof["excerpt"]
         references = (
@@ -75,6 +83,8 @@ def render(project, entry):
         checks += f"<h2>Balanço por período</h2><p>{cell(profile['message'])}</p>{table(profile['rows'])}"
     if details := result.get("details"):
         checks += f"<h2>{cell(details['title'])}</h2><p>{cell(details['message'])}</p>{table(details['rows'])}"
+    for section in result.get("sections", []):
+        checks += f"<h2>{cell(section['title'])}</h2><p>{cell(section['message'])}</p>{table(section['rows'])}"
     if sensitivity := result.get("sensitivity"):
         checks += "<h2>Sensibilidade à demanda anual</h2>" + table(sensitivity)
     apron = result.get("apron")

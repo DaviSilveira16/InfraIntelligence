@@ -14,6 +14,10 @@ from .intake import Invalid, parse, unique_keys
 
 
 def analyze(kind, params, raw, ext, ids_raw):
+    if kind == "economics":
+        from .economics import evaluate
+
+        return evaluate(params)
     if kind == "checkin_optimization":
         from .models import CheckinProblem, solve_checkin
 
@@ -209,6 +213,26 @@ def add(store, pid, body):
         }
     filename = label(body.get("filename", "parametros.json"), 160)
     compute_params = None
+    if kind == "economics":
+        from .economics import prepare
+
+        if body.get("file") or body.get("ids"):
+            raise Invalid(
+                "Selecione um estudo de otimização e informe o fluxo de caixa."
+            )
+        optimization = read(
+            store, pid, integer(params.get("optimization_study"), 2**31)
+        )
+        if optimization["kind"] != "checkin_optimization":
+            raise Invalid("Selecione um estudo de otimização de recursos de check-in.")
+        params = prepare(params, optimization)
+        params["optimization"]["result_sha256"] = digest(
+            json.dumps(
+                optimization["result"]["optimization"],
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode("utf8")
+        )
     if kind == "checkin_optimization":
         from dataclasses import asdict
 
